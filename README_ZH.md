@@ -198,7 +198,7 @@ Easydict 开箱即用，以下设置可按需在扩展设置（Extension Setting
 
 运行 **Manage Providers** 命令，即可统一管理 AI Provider 以及所有内置服务的展示顺序：
 
-- **服务排序与启用**：词典与翻译服务可在此启用或停用。对内置服务，在此设置的启用状态会覆盖 Raycast 扩展设置中对应的开关。使用 **Follow Extension Settings** 可清除覆盖。内置服务的 API Key 及其他选项在扩展设置中配置。使用 **Move Up** / **Move Down** 调整位置。
+- **服务排序与启用**：使用 **Move Up** / **Move Down** 可调整任意服务的展示顺序，也可直接在此启用或停用词典与翻译服务。对于内置服务，在此修改启用状态会覆盖扩展设置中的对应开关（状态标签上会带 `*` 标记），选择 **Follow Extension Settings** 即可清除覆盖并恢复跟随扩展设置。内置服务的 API Key 及其他选项仍需在扩展设置中配置。
 - **连接 AI 服务**：支持 **Raycast AI** 与任意 **OpenAI 兼容接口**。扩展已内置常见服务商预设（OpenAI、Gemini、DeepSeek、OpenRouter、SiliconFlow、Zhipu GLM、Kimi、MiniMax、Xiaomi MiMo 等），选中后填入 API Key 并按需调整模型即可；如需补充其他预设，欢迎参考[贡献指南](https://github.com/tisfeng/Raycast-Easydict/blob/main/docs/development/adding-ai-provider.md)。
 - **AI 词典模式**：在 **Word & Term Results** 中可选择 **Plain Translation**（纯翻译）或 **AI-Generated Dictionary Entry**（AI 词典词条）。开启词典模式后，查询单词和词组会生成包含音标、释义、例句和词形变化的结构化词条，其余长文本仍按普通翻译处理。由于需要生成结构化数据，响应速度会相对较慢，偶发格式异常时可能需要重试。
 

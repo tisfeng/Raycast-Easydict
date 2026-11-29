@@ -391,9 +391,10 @@ function getBuiltinStatusAccessory(status: BuiltinProviderStatus): List.Item.Acc
   const label = enabled ? "Enabled" : "Disabled";
   return {
     tag: {
-      value: label,
+      value: status.hasOverride ? `${label}*` : label,
       color: enabled ? Color.Green : Color.SecondaryText,
     },
+    tooltip: status.hasOverride ? "Overrides Extension Settings" : undefined,
   };
 }
 

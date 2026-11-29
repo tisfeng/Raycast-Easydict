@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { getSelectedText, launchCommand, LaunchType, LocalStorage, showHUD } from "@raycast/api";
+import { getSelectedText, launchCommand, LaunchType, type List, LocalStorage, showHUD } from "@raycast/api";
 import type * as raycastUtils from "@raycast/utils";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
@@ -60,6 +60,16 @@ vi.mock("@raycast/api", async () => {
   const group = ({ children }: { children?: ReactNode }) => h("div", null, children);
   const action = ({ title, onAction }: { title: string; onAction?: () => void }) =>
     h("button", { onClick: onAction }, title);
+  const item = ({ title, actions, accessories }: Pick<List.Item.Props, "title" | "actions" | "accessories">) => {
+    const label = typeof title === "string" ? title : title.value;
+    const tags = accessories?.flatMap((accessory) => {
+      if (!("tag" in accessory) || accessory.tag == null) return [];
+      const { tag, tooltip } = accessory;
+      const value = String(typeof tag === "object" && "value" in tag ? tag.value : tag);
+      return h("span", { key: value, title: tooltip ?? undefined }, value);
+    });
+    return h("section", { "aria-label": label }, label, tags, actions);
+  };
   const ignore = () => null;
   return {
     Action: Object.assign(action, { CopyToClipboard: ignore, OpenInBrowser: ignore, Push: ignore }),
@@ -93,11 +103,7 @@ vi.mock("@raycast/api", async () => {
         Section: ({ title, children }: { title?: string; children: ReactNode }) =>
           h("section", { "aria-label": title }, children),
         EmptyView: ignore,
-        Item: Object.assign(
-          ({ title, actions }: { title: string; actions: ReactNode }) =>
-            h("section", { "aria-label": title }, title, actions),
-          { Detail: ignore },
-        ),
+        Item: Object.assign(item, { Detail: ignore }),
       },
     ),
     Cache: createCacheMock(),
@@ -320,8 +326,10 @@ it("honors a disabled built-in from startup and restores its default without res
 
   const manage = render(createElement(ManageProviders));
   const bing = await providerActions(TranslationType.Bing);
+  expect(bing.getByText("Enabled")).toBeTruthy();
   fireEvent.click(bing.getByRole("button", { name: "Disable Provider" }));
   await bing.findByRole("button", { name: "Enable Provider" });
+  expect(bing.getByText("Disabled*")).toBeTruthy();
   manage.unmount();
 
   const finishLoading = holdProviderConfiguration();
@@ -337,6 +345,7 @@ it("honors a disabled built-in from startup and restores its default without res
   const savedBing = await providerActions(TranslationType.Bing);
   fireEvent.click(savedBing.getByRole("button", { name: "Follow Extension Settings" }));
   await savedBing.findByRole("button", { name: "Disable Provider" });
+  expect(savedBing.getByText("Enabled")).toBeTruthy();
   const youdao = await providerActions(TranslationType.Youdao);
   expect(youdao.getByRole("button", { name: "Enable Provider" })).toBeTruthy();
   expect(youdao.getByRole("button", { name: "Follow Extension Settings" })).toBeTruthy();
