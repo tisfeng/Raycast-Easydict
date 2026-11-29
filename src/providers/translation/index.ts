@@ -24,6 +24,7 @@ export interface TranslationServiceConfig extends RuntimeServiceConfig {
   type: TranslationType;
   enabled: (queryWordInfo: QueryInput) => boolean;
   createProvider: () => BaseTranslateProvider;
+  supplementOnly?: boolean;
 }
 
 function getBuiltinTranslationCacheIdentity(type: TranslationType): string {
@@ -59,28 +60,27 @@ const builtinProviderClasses = {
   [TranslationType.Youdao]: YoudaoTranslateProvider,
 } satisfies Record<(typeof builtinTranslationProviders)[number]["type"], new () => BaseTranslateProvider>;
 
-export function isBuiltinTranslationEnabled(
-  service: { providerKey: string; type: TranslationType },
-  query: QueryInput,
-  preferences: Preferences,
-  overrides?: BuiltinEnabledOverrides,
-): boolean {
-  const provider = builtinTranslationProviders.find((candidate) => candidate.providerKey === service.providerKey);
-  if (!provider) return false;
-  const status = getBuiltinProviderPreferenceStatus(provider, preferences, overrides);
-  if (status.enabledInPreferences) return true;
-  if (service.type === TranslationType.DeepL) {
-    return Boolean(status.implicitlyEnabledBy) && getLingueeWebDictionaryURL(query) !== undefined;
+function canSupplementDictionary(type: TranslationType, query: QueryInput): boolean {
+  switch (type) {
+    case TranslationType.DeepL:
+      return getLingueeWebDictionaryURL(query) !== undefined;
+    case TranslationType.Youdao:
+      return getYoudaoWebDictionaryURL(query) !== undefined && checkIsWord(query);
+    default:
+      return false;
   }
-  if (service.type === TranslationType.Youdao) {
-    return Boolean(status.implicitlyEnabledBy) && getYoudaoWebDictionaryURL(query) !== undefined && checkIsWord(query);
-  }
-  return false;
 }
 
-export const builtinTranslationServices: TranslationServiceConfig[] = builtinTranslationProviders.map((service) => ({
-  ...service,
-  cacheIdentity: getBuiltinTranslationCacheIdentity(service.type),
-  enabled: (query) => isBuiltinTranslationEnabled(service, query, myPreferences),
-  createProvider: () => new builtinProviderClasses[service.type](),
-}));
+export function createBuiltinTranslationServices(overrides?: BuiltinEnabledOverrides): TranslationServiceConfig[] {
+  return builtinTranslationProviders.map((service) => {
+    const { mode } = getBuiltinProviderPreferenceStatus(service, myPreferences, overrides);
+    return {
+      ...service,
+      cacheIdentity: getBuiltinTranslationCacheIdentity(service.type),
+      enabled: (query) =>
+        mode === "standalone" || (mode === "supplement" && canSupplementDictionary(service.type, query)),
+      createProvider: () => new builtinProviderClasses[service.type](),
+      supplementOnly: mode === "supplement",
+    };
+  });
+}

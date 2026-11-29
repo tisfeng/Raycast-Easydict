@@ -23,6 +23,7 @@ import { getProviderIcon, getQueryTypeIcon } from "@/core/results/icons";
 import {
   type BuiltinProvider,
   builtinProviderCatalog,
+  type BuiltinProviderStatus,
   getBuiltinProviderPreferenceStatus,
   withBuiltinEnabledOverride,
 } from "@/providers/catalog";
@@ -41,7 +42,6 @@ import { OPENAI_COMPATIBLE_PRESETS, type OpenAICompatiblePresetName } from "@/pr
 import { resolveAIProviderRuntimeConfig } from "@/providers/profiles/runtime";
 import type {
   AIProviderProfile,
-  BuiltinEnabledOverrides,
   LegacyAIProviderName,
   OpenAICompatibleProfile,
   RaycastAIProfile,
@@ -264,15 +264,14 @@ export default function ProviderManagementPage({ controller }: { controller: AIP
         if (row.kind === "builtin") {
           const { service } = row;
           const status = getBuiltinProviderPreferenceStatus(service, myPreferences, builtinEnabled);
-          const listedAsEnabled = status.enabledInPreferences || Boolean(status.implicitlyEnabledBy);
-          const hasOverride = status.hasOverride;
+          const listedAsEnabled = status.mode !== "disabled";
           return (
             <List.Item
               key={service.providerKey}
               id={service.providerKey}
               icon={getQueryTypeIcon(service.type)}
               title={service.label}
-              accessories={[{ tag: "Built-in" }, { tag: getBuiltinPreferenceStatusTag(service, builtinEnabled) }]}
+              accessories={[{ tag: "Built-in" }, getBuiltinStatusAccessory(status)]}
               actions={
                 <ActionPanel>
                   <Action
@@ -281,7 +280,7 @@ export default function ProviderManagementPage({ controller }: { controller: AIP
                     onAction={() => setBuiltinEnabledOverride(service.providerKey, !listedAsEnabled)}
                   />
                   <Action title="Open Extension Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
-                  {hasOverride ? (
+                  {status.hasOverride ? (
                     <Action
                       title="Follow Extension Settings"
                       icon={Icon.ArrowClockwise}
@@ -383,23 +382,19 @@ function getAIProviderAccessories(profile: AIProviderProfile, runnable: boolean)
   return [{ tag: "AI Provider" }, { tag: getAIProviderStatusTag(profile, runnable) }];
 }
 
-function getBuiltinPreferenceStatusTag(service: BuiltinProvider, overrides?: BuiltinEnabledOverrides) {
-  const { enabledInPreferences, implicitlyEnabledBy, hasOverride } = getBuiltinProviderPreferenceStatus(
-    service,
-    myPreferences,
-    overrides,
-  );
-  if (hasOverride) {
-    return enabledInPreferences
-      ? { value: "Enabled", color: Color.Green }
-      : { value: "Disabled", color: Color.SecondaryText };
+function getBuiltinStatusAccessory(status: BuiltinProviderStatus): List.Item.Accessory {
+  if (status.mode === "supplement") {
+    return { tag: { value: `Enabled via ${status.implicitlyEnabledBy}`, color: Color.Green } };
   }
-  if (!enabledInPreferences && implicitlyEnabledBy) {
-    return { value: `Enabled via ${implicitlyEnabledBy}`, color: Color.Green };
-  }
-  return enabledInPreferences
-    ? { value: "Enabled", color: Color.Green }
-    : { value: "Disabled", color: Color.SecondaryText };
+
+  const enabled = status.mode === "standalone";
+  const label = enabled ? "Enabled" : "Disabled";
+  return {
+    tag: {
+      value: label,
+      color: enabled ? Color.Green : Color.SecondaryText,
+    },
+  };
 }
 
 function getConfigurationErrorMessage(controller: AIProvidersController): string {

@@ -6,12 +6,11 @@ import { composeContent } from "@/core/content/compose";
 import { buildContentView } from "@/core/content/view";
 import type { LanguageItem } from "@/core/language/types";
 import { QueryRunner, type QueryServiceSnapshot } from "@/core/query/QueryRunner";
-import type { QueryResult } from "@/core/results/types";
 import { showErrorToast } from "@/shared/errors";
 import { logWarn } from "@/shared/logger";
 
-function projectResults(results: readonly QueryResult[]) {
-  const composedContent = composeContent(results, myPreferences);
+function projectResults({ queryResults, supplementOnlyServiceIds }: ReturnType<QueryRunner["getSnapshot"]>) {
+  const composedContent = composeContent(queryResults, supplementOnlyServiceIds);
   const viewSections = buildContentView(composedContent, myPreferences.flagsAreNotLanguages);
   return {
     composedContent,
@@ -23,12 +22,12 @@ function projectResults(results: readonly QueryResult[]) {
 
 function createViewReader(runner: QueryRunner) {
   let snapshot = runner.getSnapshot();
-  let projection = projectResults(snapshot.queryResults);
+  let projection = projectResults(snapshot);
   let view = { ...snapshot, ...projection, listEpoch: 0 };
   return () => {
     const next = runner.getSnapshot();
     if (next !== snapshot) {
-      if (next.queryResults !== snapshot.queryResults) projection = projectResults(next.queryResults);
+      if (next.queryResults !== snapshot.queryResults) projection = projectResults(next);
       snapshot = next;
       view = { ...next, ...projection, listEpoch: projection.hasVisibleItems ? next.queryGeneration : view.listEpoch };
     }

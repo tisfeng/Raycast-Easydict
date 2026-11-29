@@ -63,46 +63,40 @@ export const builtinTranslationProviders = builtinProviderCatalog.filter(
   (provider) => provider.category === "translation",
 );
 
-export function getEffectiveBuiltinPreference(
-  provider: BuiltinProvider,
-  preferences: Preferences,
-  overrides?: BuiltinEnabledOverrides,
-): boolean {
-  const override = overrides?.[provider.providerKey];
-  if (override !== undefined) return override;
-  return preferences[provider.preference];
-}
+export type BuiltinProviderStatus =
+  | { mode: "standalone" | "disabled"; hasOverride: boolean }
+  | { mode: "supplement"; hasOverride: false; implicitlyEnabledBy: string };
 
 export function getBuiltinProviderPreferenceStatus(
   provider: BuiltinProvider,
   preferences: Preferences,
   overrides?: BuiltinEnabledOverrides,
-) {
+): BuiltinProviderStatus {
   const override = overrides?.[provider.providerKey];
   if (override !== undefined) {
-    return { enabledInPreferences: override, implicitlyEnabledBy: undefined as string | undefined, hasOverride: true };
+    return { mode: override ? "standalone" : "disabled", hasOverride: true };
   }
 
-  const enabledInPreferences = preferences[provider.preference];
-  if (enabledInPreferences) {
-    return { enabledInPreferences: true, implicitlyEnabledBy: undefined, hasOverride: false };
+  if (preferences[provider.preference]) {
+    return { mode: "standalone", hasOverride: false };
   }
 
-  if (provider.type === TranslationType.DeepL) {
-    const linguee = builtinProviderCatalog.find((candidate) => candidate.type === DictionaryType.Linguee);
-    if (linguee && getEffectiveBuiltinPreference(linguee, preferences, overrides) && preferences.deepLAuthKey) {
-      return { enabledInPreferences: false, implicitlyEnabledBy: "Linguee", hasOverride: false };
-    }
+  if (
+    provider.type === TranslationType.DeepL &&
+    preferences.deepLAuthKey &&
+    (overrides?.[getBuiltinProviderKey("dictionary", DictionaryType.Linguee)] ?? preferences.enableLingueeDictionary)
+  ) {
+    return { mode: "supplement", implicitlyEnabledBy: "Linguee", hasOverride: false };
   }
 
-  if (provider.type === TranslationType.Youdao) {
-    const youdaoDictionary = builtinProviderCatalog.find((candidate) => candidate.type === DictionaryType.Youdao);
-    if (youdaoDictionary && getEffectiveBuiltinPreference(youdaoDictionary, preferences, overrides)) {
-      return { enabledInPreferences: false, implicitlyEnabledBy: "Youdao Dictionary", hasOverride: false };
-    }
+  if (
+    provider.type === TranslationType.Youdao &&
+    (overrides?.[getBuiltinProviderKey("dictionary", DictionaryType.Youdao)] ?? preferences.enableYoudaoDictionary)
+  ) {
+    return { mode: "supplement", implicitlyEnabledBy: DictionaryType.Youdao, hasOverride: false };
   }
 
-  return { enabledInPreferences: false, implicitlyEnabledBy: undefined, hasOverride: false };
+  return { mode: "disabled", hasOverride: false };
 }
 
 export function withBuiltinEnabledOverride(

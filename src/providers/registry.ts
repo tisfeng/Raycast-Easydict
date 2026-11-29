@@ -1,6 +1,7 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
 import { myPreferences } from "@/consts";
+import type { QueryServiceSnapshot } from "@/core/query/QueryRunner";
 import { DictionaryType, TranslationType } from "@/core/results/kinds";
 import type { ProviderIconConfig, QueryInput } from "@/core/results/types";
 import { getAIProviderCacheIdentity } from "@/providers/profiles/cacheIdentity";
@@ -8,20 +9,11 @@ import { isAIDictionaryCandidate } from "@/providers/profiles/dictionaryCandidat
 import { resolveAIProviderRuntimeConfig } from "@/providers/profiles/runtime";
 import type { AIProviderProfile, StoredAIProviderState } from "@/providers/profiles/types";
 
-import { builtinDictionaryServices, type DictionaryServiceConfig, isBuiltinDictionaryEnabled } from "./dictionary";
+import { createBuiltinDictionaryServices } from "./dictionary";
 import { createAIDictionaryProvider, type NativeJSONUnsupportedHandler } from "./dictionary/ai";
 import { assignGlobalServiceOrder, getAIProviderKey, getCombinedProviderOrder } from "./order";
-import {
-  builtinTranslationServices as builtinTranslations,
-  isBuiltinTranslationEnabled,
-  type TranslationServiceConfig,
-} from "./translation";
+import { createBuiltinTranslationServices } from "./translation";
 import { createAITranslationProvider } from "./translation/ai";
-
-interface ProviderServiceSnapshot {
-  translationServices: TranslationServiceConfig[];
-  dictionaryServices: DictionaryServiceConfig[];
-}
 
 /**
  * Cache identities carry a prompt version per AI surface, so changing one prompt invalidates
@@ -31,23 +23,17 @@ const AI_TRANSLATION_PROMPT_VERSION = 1;
 const AI_DICTIONARY_PROMPT_VERSION = 2;
 
 export function resolveProviderServices(
-  state: StoredAIProviderState,
+  state?: StoredAIProviderState,
   onNativeJSONUnsupported?: NativeJSONUnsupportedHandler,
-): ProviderServiceSnapshot {
-  const { profiles, providerOrder: savedOrder, builtinEnabled } = state;
+): QueryServiceSnapshot {
+  const profiles = state?.profiles ?? [];
   const providerOrder = getCombinedProviderOrder(
     profiles,
-    savedOrder,
+    state?.providerOrder,
     myPreferences.servicesOrder ? myPreferences.servicesOrder.split(",") : [],
   );
-  const translationServices: TranslationServiceConfig[] = builtinTranslations.map((service) => ({
-    ...service,
-    enabled: (query) => isBuiltinTranslationEnabled(service, query, myPreferences, builtinEnabled),
-  }));
-  const dictionaryServices: DictionaryServiceConfig[] = builtinDictionaryServices.map((service) => ({
-    ...service,
-    enabled: (query) => isBuiltinDictionaryEnabled(service, query, myPreferences, builtinEnabled),
-  }));
+  const translationServices = createBuiltinTranslationServices(state?.builtinEnabled);
+  const dictionaryServices = createBuiltinDictionaryServices(state?.builtinEnabled);
   for (const profile of profiles) {
     const runtime = resolveAIProviderRuntimeConfig(profile);
     const getConfig = () => {
@@ -88,10 +74,6 @@ export function resolveProviderServices(
     dictionaryServices: assignGlobalServiceOrder(dictionaryServices, providerOrder),
   };
 }
-
-const builtinSnapshot = resolveProviderServices({ version: 2, profiles: [], migratedLegacyProviders: [] });
-export const builtinDictionaryProviderServices = builtinSnapshot.dictionaryServices;
-export const builtinTranslationServices = builtinSnapshot.translationServices;
 
 function resolveAIProviderIcon(profile: AIProviderProfile): ProviderIconConfig {
   if (profile.icon.kind !== "favicon" || profile.icon.website || profile.adapter !== "openai-compatible") {
