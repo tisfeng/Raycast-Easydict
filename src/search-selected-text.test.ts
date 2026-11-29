@@ -1,28 +1,46 @@
 // @vitest-environment jsdom
 
-import { getSelectedText, launchCommand, LaunchType, showHUD } from "@raycast/api";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { getSelectedText, launchCommand, LaunchType, type List, LocalStorage, showHUD } from "@raycast/api";
+import type * as raycastUtils from "@raycast/utils";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TranslationContent } from "@/core/content/types";
-import { LanguageDetectType } from "@/core/results/kinds";
+import { LanguageDetectType, TranslationType } from "@/core/results/kinds";
 import type { QueryInput } from "@/core/results/types";
-import { setLastQuery } from "@/features/search/lastQuery";
+import { getLastQuery, setLastQuery } from "@/features/search/lastQuery";
+import { getBuiltinProviderKey } from "@/providers/catalog";
+import {
+  AI_PROVIDER_STORAGE_KEY,
+  createEmptyAIProviderState,
+  saveAIProviderState,
+} from "@/providers/profiles/repository";
+import type { BuiltinEnabledOverrides, StoredAIProviderState } from "@/providers/profiles/types";
+import type * as providerRegistry from "@/providers/registry";
+import { createDeferred } from "@/test-support/deferred";
 import type { createQueryProviders } from "@/test-support/queryProviders";
 
 import Easydict from "./easydict";
+import ManageProviders from "./manage-providers";
 import command from "./search-selected-text";
 
 const provider = vi.hoisted(() => ({ requests: [] as ReturnType<typeof createQueryProviders>["translationRequests"] }));
+const storage = vi.hoisted(() => new Map<string, string>());
 
-vi.mock("@/providers/registry", async () => {
+vi.mock("@/providers/registry", async (importOriginal) => {
+  const actual = await importOriginal<typeof providerRegistry>();
   const { createQueryProviders } = await import("@/test-support/queryProviders");
   const providers = createQueryProviders();
   provider.requests = providers.translationRequests;
   return {
-    builtinDictionaryProviderServices: [],
-    builtinTranslationServices: [providers.translationService()],
+    resolveProviderServices: (state?: StoredAIProviderState) => ({
+      dictionaryServices: [],
+      translationServices: actual.resolveProviderServices(state).translationServices.map((service) => ({
+        ...service,
+        createProvider: providers.translationService({ type: service.type }).createProvider,
+      })),
+    }),
   };
 });
 
@@ -30,40 +48,75 @@ vi.mock("@/core/detect", () => ({
   detectLanguage: async () => ({ type: LanguageDetectType.Bing, language: "en", confirmed: true }),
 }));
 
-vi.mock("@raycast/utils", () => {
-  const revalidate = vi.fn();
-  return {
-    showFailureToast: vi.fn(),
-    useLocalStorage: () => ({ isLoading: true }),
-    usePromise: () => ({ isLoading: true, revalidate }),
-  };
-});
+vi.mock("@raycast/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof raycastUtils>()),
+  useLocalStorage: () => ({ isLoading: true }),
+}));
 
 vi.mock("@raycast/api", async () => {
   const { createElement: h } = await import("react");
-  const { createCacheMock } = await import("@/test-support/raycastStorage");
+  const { createCacheMock, createLocalStorageMock } = await import("@/test-support/raycastStorage");
+  const localStorage = createLocalStorageMock(storage);
   const group = ({ children }: { children?: ReactNode }) => h("div", null, children);
   const action = ({ title, onAction }: { title: string; onAction?: () => void }) =>
     h("button", { onClick: onAction }, title);
+  const item = ({ title, actions, accessories }: Pick<List.Item.Props, "title" | "actions" | "accessories">) => {
+    const label = typeof title === "string" ? title : title.value;
+    const tags = accessories?.flatMap((accessory) => {
+      if (!("tag" in accessory) || accessory.tag == null) return [];
+      const { tag, tooltip } = accessory;
+      const value = String(typeof tag === "object" && "value" in tag ? tag.value : tag);
+      return h("span", { key: value, title: tooltip ?? undefined }, value);
+    });
+    return h("section", { "aria-label": label }, label, tags, actions);
+  };
   const ignore = () => null;
   return {
     Action: Object.assign(action, { CopyToClipboard: ignore, OpenInBrowser: ignore, Push: ignore }),
     ActionPanel: Object.assign(group, { Section: group }),
-    List: Object.assign(group, {
-      Section: group,
-      EmptyView: ignore,
-      Item: Object.assign(({ actions }: { actions: ReactNode }) => actions, { Detail: ignore }),
-    }),
+    AI: { Model: {} },
+    List: Object.assign(
+      ({
+        children,
+        isLoading,
+        searchBarPlaceholder,
+        searchText,
+        onSearchTextChange,
+      }: {
+        children: ReactNode;
+        isLoading: boolean;
+        searchBarPlaceholder: string;
+        searchText?: string;
+        onSearchTextChange?: (text: string) => void;
+      }) =>
+        h(
+          "div",
+          { role: "group", "aria-label": searchBarPlaceholder, "aria-busy": isLoading },
+          onSearchTextChange &&
+            h("input", {
+              value: searchText,
+              onChange: (event: { target: HTMLInputElement }) => onSearchTextChange(event.target.value),
+            }),
+          children,
+        ),
+      {
+        Section: ({ title, children }: { title?: string; children: ReactNode }) =>
+          h("section", { "aria-label": title }, children),
+        EmptyView: ignore,
+        Item: Object.assign(item, { Detail: ignore }),
+      },
+    ),
     Cache: createCacheMock(),
     Color: {},
     Icon: {},
     Keyboard: { Shortcut: { Common: {} } },
-    LocalStorage: { getItem: vi.fn() },
+    LocalStorage: { ...localStorage, getItem: vi.fn(localStorage.getItem) },
     Detail: ignore,
     open: vi.fn(),
     openCommandPreferences: vi.fn(),
+    openExtensionPreferences: vi.fn(),
     showToast: vi.fn(),
-    getApplications: vi.fn(),
+    getApplications: async () => [],
     getPreferenceValues: () => ({
       language1: "en",
       language2: "zh-CHS",
@@ -71,8 +124,16 @@ vi.mock("@raycast/api", async () => {
       aiQueryCacheMode: "off",
       enableAutomaticQuerySelectedText: true,
       enableSelectTargetLanguage: true,
+      enableBingTranslate: true,
+      enableDeepLTranslate: false,
+      enableYoudaoTranslate: false,
+      enableYoudaoDictionary: true,
+      openAIAPIURL: "",
+      openAIModel: "",
+      geminiAPIURL: "",
+      geminiModel: "",
     }),
-    environment: { isDevelopment: false },
+    environment: { isDevelopment: false, extensionName: "easydict", launchType: "userInitiated", commandMode: "view" },
     getSelectedText: vi.fn(),
     launchCommand: vi.fn(),
     LaunchType: { UserInitiated: "userInitiated" },
@@ -107,15 +168,35 @@ function expectTranslation(index: number, query: Pick<QueryInput, "word" | "toLa
   });
 }
 
+const bingKey = getBuiltinProviderKey("translation", TranslationType.Bing);
+const youdaoKey = getBuiltinProviderKey("translation", TranslationType.Youdao);
+
+function saveBuiltinSettings(builtinEnabled: BuiltinEnabledOverrides) {
+  return saveAIProviderState({ ...createEmptyAIProviderState(), builtinEnabled });
+}
+
+function holdProviderConfiguration() {
+  const read = createDeferred<string | undefined>();
+  vi.mocked(LocalStorage.getItem).mockImplementation(async (key) =>
+    key === AI_PROVIDER_STORAGE_KEY ? read.promise : storage.get(key),
+  );
+  return () => {
+    vi.mocked(LocalStorage.getItem).mockReset();
+    read.resolve(storage.get(AI_PROVIDER_STORAGE_KEY));
+  };
+}
+
+beforeEach(async () => {
+  vi.resetAllMocks();
+  provider.requests.length = 0;
+  storage.clear();
+  await saveBuiltinSettings({ [youdaoKey]: false });
+  setLastQuery("");
+});
+
+afterEach(cleanup);
+
 describe("Search Selected Text", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    provider.requests.length = 0;
-    setLastQuery("");
-  });
-
-  afterEach(cleanup);
-
   it("restores the manually selected target without applying it to the next selection", async () => {
     setLastQuery("previous");
     vi.mocked(getSelectedText).mockResolvedValue("  house \n");
@@ -156,7 +237,9 @@ describe("Search Selected Text", () => {
     vi.mocked(getSelectedText).mockResolvedValueOnce("   ").mockResolvedValue("another selection");
 
     await command();
-    renderLastLaunch();
+    await act(async () => {
+      renderLastLaunch();
+    });
 
     expect(getSelectedText).toHaveBeenCalledTimes(1);
     expect(provider.requests).toHaveLength(0);
@@ -183,4 +266,94 @@ describe("Search Selected Text", () => {
     await expectTranslation(0, { word, toLanguage: "zh-CHS" });
     expect(getSelectedText).toHaveBeenCalledTimes(selectionReads);
   });
+});
+
+function searchWord(queryText: string) {
+  return render(createElement(Easydict, { arguments: { queryText }, launchType: LaunchType.UserInitiated }));
+}
+
+function translationResults(type: TranslationType) {
+  return within(screen.getByRole("region", { name: (name) => name.startsWith(type) }));
+}
+
+describe("Search Word provider startup", () => {
+  it.each([TranslationType.DeepL, TranslationType.Youdao])(
+    "shows a standalone %s result when enabled only in Manage Providers",
+    async (type) => {
+      await saveBuiltinSettings({ [bingKey]: false, [getBuiltinProviderKey("translation", type)]: true });
+      searchWord("sample sentence");
+      await expectTranslation(0, { word: "sample sentence", toLanguage: "zh-CHS" });
+      await completeTranslation(0);
+
+      expect(translationResults(type).getByText("Translation")).toBeTruthy();
+    },
+  );
+
+  it("keeps the search empty if the user clears the launch text while providers load", async () => {
+    setLastQuery("previous");
+    const finishLoading = holdProviderConfiguration();
+    searchWord("original");
+    const input = screen.getByRole<HTMLInputElement>("textbox");
+    expect(input.value).toBe("original");
+    fireEvent.change(input, { target: { value: "" } });
+
+    await act(async () => finishLoading());
+
+    expect(input.value).toBe("");
+    expect(provider.requests).toHaveLength(0);
+    expect(getLastQuery()).toBeUndefined();
+  });
+
+  it("keeps edits made while providers and the launch selection are still loading", async () => {
+    const selection = createDeferred<string>();
+    vi.mocked(getSelectedText).mockReturnValueOnce(selection.promise);
+    const finishLoading = holdProviderConfiguration();
+    searchWord("");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "typed" } });
+
+    await act(async () => finishLoading());
+    await expectTranslation(0, { word: "typed", toLanguage: "zh-CHS" });
+    await act(async () => selection.resolve("previous selection"));
+    expect(provider.requests).toHaveLength(1);
+    expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe("typed");
+  });
+});
+
+it("honors a disabled built-in from startup and restores its default without resetting other providers", async () => {
+  async function providerActions(type: TranslationType) {
+    return within(await screen.findByRole("region", { name: type }));
+  }
+
+  const manage = render(createElement(ManageProviders));
+  const bing = await providerActions(TranslationType.Bing);
+  expect(bing.getByText("Enabled")).toBeTruthy();
+  fireEvent.click(bing.getByRole("button", { name: "Disable Provider" }));
+  await bing.findByRole("button", { name: "Enable Provider" });
+  expect(bing.getByText("Disabled*")).toBeTruthy();
+  manage.unmount();
+
+  const finishLoading = holdProviderConfiguration();
+  const search = searchWord("house");
+  await act(async () => {});
+  expect(provider.requests).toHaveLength(0);
+  await act(async () => finishLoading());
+  await screen.findByRole("group", { name: "Search word or translate text...", busy: false });
+  expect(provider.requests).toHaveLength(0);
+  search.unmount();
+
+  const reopened = render(createElement(ManageProviders));
+  const savedBing = await providerActions(TranslationType.Bing);
+  fireEvent.click(savedBing.getByRole("button", { name: "Follow Extension Settings" }));
+  await savedBing.findByRole("button", { name: "Disable Provider" });
+  expect(savedBing.getByText("Enabled")).toBeTruthy();
+  const youdao = await providerActions(TranslationType.Youdao);
+  expect(youdao.getByRole("button", { name: "Enable Provider" })).toBeTruthy();
+  expect(youdao.getByRole("button", { name: "Follow Extension Settings" })).toBeTruthy();
+  reopened.unmount();
+
+  searchWord("house");
+  await expectTranslation(0, { word: "house", toLanguage: "zh-CHS" });
+  await completeTranslation(0);
+  expect(translationResults(TranslationType.Bing).getByText("Translation")).toBeTruthy();
+  expect(provider.requests).toHaveLength(1);
 });

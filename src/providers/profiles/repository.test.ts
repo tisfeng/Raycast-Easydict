@@ -56,8 +56,8 @@ describe("AI provider repository", () => {
       version: 2,
       migratedLegacyProviders: [],
       providerOrder: ["builtin:dictionary:Youdao Dictionary", "ai:profile-1"],
-
       profiles: [createProfile({ icon: { kind: "preset", name: "mimo" } })],
+      builtinEnabled: { "builtin:dictionary:Youdao Dictionary": false, "builtin:translation:Bing Translate": true },
     };
 
     await saveAIProviderState(state);

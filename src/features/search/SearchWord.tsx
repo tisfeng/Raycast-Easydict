@@ -17,12 +17,8 @@ import { buildFavoriteWord } from "@/features/favorites/model";
 import { useFavoriteWords } from "@/features/favorites/useFavoriteWords";
 import type { OpenAICompatibleProfile } from "@/providers/profiles/types";
 import { useAIProviderProfiles } from "@/providers/profiles/useAIProviderProfiles";
-import {
-  builtinDictionaryProviderServices,
-  builtinTranslationServices,
-  resolveProviderServices,
-} from "@/providers/registry";
-import { logError, logTrace } from "@/shared/logger";
+import { resolveProviderServices } from "@/providers/registry";
+import { logError } from "@/shared/logger";
 
 import { ListActionPanel } from "./ActionPanel";
 import { setLastQuery } from "./lastQuery";
@@ -40,6 +36,10 @@ interface SearchWordProps {
   initialTargetLanguage?: LanguageCode;
 }
 
+function normalizeInput(text: string) {
+  return text.replace(/\r?\n/g, " ");
+}
+
 export default function SearchWord({ initialQueryText, initialTargetLanguage }: SearchWordProps) {
   const { isShowingReleasePrompt, hideReleasePrompt } = useReleasePrompt();
   const { isInstalledEudic } = useInstalledEudic();
@@ -50,15 +50,10 @@ export default function SearchWord({ initialQueryText, initialTargetLanguage }: 
       handleNativeJSONFallback(fallbackProfile, aiProviderProfiles.revalidate, signal),
     [aiProviderProfiles.revalidate],
   );
-  const resolvedServiceSnapshot = useMemo(() => {
-    if (aiProviderProfiles.storedState) {
-      return resolveProviderServices(aiProviderProfiles.storedState, handleNativeJSONUnsupported);
-    }
-    return {
-      translationServices: builtinTranslationServices,
-      dictionaryServices: builtinDictionaryProviderServices,
-    };
-  }, [aiProviderProfiles.storedState, handleNativeJSONUnsupported]);
+  const resolvedServiceSnapshot = useMemo(
+    () => resolveProviderServices(aiProviderProfiles.storedState, handleNativeJSONUnsupported),
+    [aiProviderProfiles.storedState, handleNativeJSONUnsupported],
+  );
 
   const {
     viewSections,
@@ -84,7 +79,8 @@ export default function SearchWord({ initialQueryText, initialTargetLanguage }: 
       ),
     [displaySectionIds, viewSections],
   );
-  const listIsLoading = isLoading || aiProviderProfiles.isLoading;
+  const providersReady = aiProviderProfiles.state.kind !== "loading";
+  const listIsLoading = isLoading || !providersReady;
   const { selectedItemId, onSelectionChange } = useFirstItemAnchor(itemIds, queryGeneration);
 
   const debouncedQuery = useDebouncedQuery(queryText);
@@ -137,56 +133,41 @@ export default function SearchWord({ initialQueryText, initialTargetLanguage }: 
     }
   };
 
-  /**
-   * Use to display input text.
-   */
-  const [inputText, setInputText] = useState(initialQueryText ?? "");
-  /**
-   * searchText = inputText.trim(), avoid frequent request API with blank input.
-   */
-  const [searchText, setSearchText] = useState<string>("");
+  const [launchInput, setLaunchInput] = useState(() => normalizeInput(initialQueryText ?? ""));
+  const [editedInput, setEditedInput] = useState<string>();
+  const inputText = editedInput ?? launchInput;
+  const searchText = inputText.trim();
 
   const [manualTargetLanguage, setManualTargetLanguage] = useState(initialTargetLanguage);
   const targetLanguage = manualTargetLanguage ?? config.preferredLanguage2.youdaoLangCode;
 
-  const setupCalled = useRef(false);
+  const launchSelection = useRef<Promise<string> | undefined>(undefined);
+  const startedSearching = useRef(false);
   const shownProfileLoadErrorRef = useRef<string | undefined>(undefined);
+
   useEffect(() => {
-    if (!setupCalled.current) {
-      setupCalled.current = true;
-      setup();
-    }
-  }, []);
+    if (initialQueryText !== undefined || !myPreferences.enableAutomaticQuerySelectedText) return;
+    let active = true;
+    launchSelection.current ??= getSelectedText();
+    void launchSelection.current.then(
+      (selectedText) => {
+        if (active) setLaunchInput(normalizeInput(selectedText).trim());
+      },
+      (error) => {
+        if (active) logError("SearchWord", `getSelectedText error: ${error}`);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [initialQueryText]);
 
-  /**
-   * Do something setup when the extension is activated. Only run once.
-   */
-  function setup() {
-    if (initialQueryText) {
-      updateInputTextAndQueryText(initialQueryText, false);
-    } else if (initialQueryText === undefined && myPreferences.enableAutomaticQuerySelectedText) {
-      querySelectedText();
-    }
-  }
-
-  /**
-   * Try to detect the selected text, if detect success, then query the selected text.
-   */
-  function querySelectedText(): Promise<void> {
-    return new Promise((resolve) => {
-      getSelectedText()
-        .then((selectedText) => {
-          selectedText = selectedText.trim();
-          logTrace("SearchWord", `selected text: ${selectedText}`);
-          updateInputTextAndQueryText(selectedText, false);
-          resolve();
-        })
-        .catch((error) => {
-          logError("SearchWord", `getSelectedText error: ${error}`);
-          resolve();
-        });
-    });
-  }
+  useEffect(() => {
+    if (!providersReady || startedSearching.current || !searchText) return;
+    startedSearching.current = true;
+    setLastQuery(searchText, manualTargetLanguage);
+    queryText(searchText, targetLanguage);
+  }, [providersReady, searchText, manualTargetLanguage, targetLanguage, queryText]);
 
   /**
    * User select target language manually.
@@ -207,41 +188,21 @@ export default function SearchWord({ initialQueryText, initialTargetLanguage }: 
     };
 
     debouncedQuery.cancel();
-    queryTextWithTextInfo(queryWordInfo);
+    if (providersReady && searchText) queryTextWithTextInfo(queryWordInfo);
   };
 
-  /**
-   * Update input text and search text, then query text according to @isDelay
-   */
-  function updateInputTextAndQueryText(text: string, isDelay: boolean) {
-    // Normalize newlines to spaces to match Raycast's internal SearchBar behavior.
-    const normalizedText = text.replace(/\r?\n/g, " ");
-
-    setInputText(normalizedText);
-    const trimText = normalizedText.trim();
-    setSearchText(trimText);
-    setLastQuery(trimText, manualTargetLanguage);
-
-    if (trimText.length === 0) {
-      debouncedQuery.cancel();
-      clearQueryResult();
-      return;
-    }
-
-    // Only different input text, then clear old results before new input text query.
-    if (trimText !== searchText) {
-      debouncedQuery.cancel();
-      if (isDelay) {
-        clearQueryResult();
-        debouncedQuery(trimText, targetLanguage);
-      } else {
-        queryText(trimText, targetLanguage);
-      }
-    }
-  }
-
   function onInputChange(text: string) {
-    updateInputTextAndQueryText(text, true);
+    const normalizedText = normalizeInput(text);
+    if (normalizedText === inputText) return;
+    setEditedInput(normalizedText);
+    const nextSearchText = normalizedText.trim();
+    setLastQuery(nextSearchText, manualTargetLanguage);
+    if (!providersReady || nextSearchText === searchText) return;
+
+    startedSearching.current = true;
+    debouncedQuery.cancel();
+    clearQueryResult();
+    if (nextSearchText) debouncedQuery(nextSearchText, targetLanguage);
   }
 
   const profileLoadError =
