@@ -162,10 +162,15 @@ export default function SearchWord({ initialQueryText, initialTargetLanguage }: 
     };
   }, [initialQueryText]);
 
+  // Persist the visible text immediately, even while provider configuration is still loading.
+  // Search Selected Text falls back to this value when it runs without a selection.
+  useEffect(() => {
+    if (searchText || editedInput !== undefined) setLastQuery(searchText, manualTargetLanguage);
+  }, [editedInput, searchText, manualTargetLanguage]);
+
   useEffect(() => {
     if (!providersReady || startedSearching.current || !searchText) return;
     startedSearching.current = true;
-    setLastQuery(searchText, manualTargetLanguage);
     queryText(searchText, targetLanguage);
   }, [providersReady, searchText, manualTargetLanguage, targetLanguage, queryText]);
 
@@ -178,7 +183,6 @@ export default function SearchWord({ initialQueryText, initialTargetLanguage }: 
     if (!isLanguageCode(selectedTarget) || selectedTarget === manualTargetLanguage) return;
 
     setManualTargetLanguage(selectedTarget);
-    setLastQuery(searchText, selectedTarget);
     if (selectedTarget === targetLanguage) return;
 
     const queryWordInfo: QueryInput = {
@@ -196,7 +200,6 @@ export default function SearchWord({ initialQueryText, initialTargetLanguage }: 
     if (normalizedText === inputText) return;
     setEditedInput(normalizedText);
     const nextSearchText = normalizedText.trim();
-    setLastQuery(nextSearchText, manualTargetLanguage);
     if (!providersReady || nextSearchText === searchText) return;
 
     startedSearching.current = true;

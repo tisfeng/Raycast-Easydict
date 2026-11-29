@@ -231,6 +231,22 @@ describe("Search Selected Text", () => {
     await expectTranslation(0, { word: "house", toLanguage: "zh-CHS" });
   });
 
+  it("reopens a displayed launch text that is still waiting for providers", async () => {
+    setLastQuery("previous");
+    const finishLoading = holdProviderConfiguration();
+    const search = searchWord("original");
+
+    vi.mocked(getSelectedText).mockRejectedValue(new Error("Unable to get selected text"));
+    await command();
+
+    expect(launchCommand).toHaveBeenCalledWith(
+      expect.objectContaining({ context: { selection: { text: "original" } } }),
+    );
+
+    await act(async () => finishLoading());
+    search.unmount();
+  });
+
   it("opens an empty search without taking a second selection when the last search was cleared", async () => {
     setLastQuery("house");
     setLastQuery("");
