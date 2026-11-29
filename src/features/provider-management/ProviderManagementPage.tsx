@@ -20,7 +20,13 @@ import { Fragment, useState } from "react";
 
 import { myPreferences } from "@/consts";
 import { getProviderIcon, getQueryTypeIcon } from "@/core/results/icons";
-import { type BuiltinProvider, builtinProviderCatalog, getBuiltinProviderPreferenceStatus } from "@/providers/catalog";
+import {
+  type BuiltinProvider,
+  builtinProviderCatalog,
+  type BuiltinProviderStatus,
+  getBuiltinProviderPreferenceStatus,
+  withBuiltinEnabledOverride,
+} from "@/providers/catalog";
 import {
   getAIProviderKey,
   getCombinedAvailableProviderKeys,
@@ -52,6 +58,7 @@ type ProviderRow = { kind: "builtin"; service: BuiltinProvider } | { kind: "ai";
 export default function ProviderManagementPage({ controller }: { controller: AIProvidersController }) {
   const [selectedProviderKey, setSelectedProviderKey] = useState<string>();
   const profiles = controller.profiles ?? [];
+  const builtinEnabled = controller.storedState?.builtinEnabled;
   const legacyConfiguration = getLegacyAIProviderConfiguration();
   const legacySources = LEGACY_AI_PROVIDER_NAMES.filter((provider) => legacyConfiguration[provider].apiKey);
   const servicesOrder = myPreferences.servicesOrder ? myPreferences.servicesOrder.split(",") : [];
@@ -96,6 +103,19 @@ export default function ProviderManagementPage({ controller }: { controller: AIP
         title: "Multiple Raycast AI providers enabled",
         message: "Extension AI requests are rate-limited; rapid queries may fail.",
       });
+    }
+  }
+
+  async function setBuiltinEnabledOverride(providerKey: string, enabled: boolean | undefined) {
+    try {
+      await controller.update((storedState) => {
+        const nextOverrides = withBuiltinEnabledOverride(storedState.builtinEnabled, providerKey, enabled);
+        const nextState = { ...storedState, builtinEnabled: nextOverrides };
+        if (!nextOverrides) delete nextState.builtinEnabled;
+        return nextState;
+      });
+    } catch (error) {
+      await showFailureToast(error, { title: "Failed to Update Provider" });
     }
   }
 
@@ -243,16 +263,30 @@ export default function ProviderManagementPage({ controller }: { controller: AIP
       {rows.map((row) => {
         if (row.kind === "builtin") {
           const { service } = row;
+          const status = getBuiltinProviderPreferenceStatus(service, myPreferences, builtinEnabled);
+          const listedAsEnabled = status.mode !== "disabled";
           return (
             <List.Item
               key={service.providerKey}
               id={service.providerKey}
               icon={getQueryTypeIcon(service.type)}
               title={service.label}
-              accessories={[{ tag: "Built-in" }, { tag: getBuiltinPreferenceStatusTag(service) }]}
+              accessories={[{ tag: "Built-in" }, getBuiltinStatusAccessory(status)]}
               actions={
                 <ActionPanel>
+                  <Action
+                    title={listedAsEnabled ? "Disable Provider" : "Enable Provider"}
+                    icon={listedAsEnabled ? Icon.Pause : Icon.Play}
+                    onAction={() => setBuiltinEnabledOverride(service.providerKey, !listedAsEnabled)}
+                  />
                   <Action title="Open Extension Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                  {status.hasOverride ? (
+                    <Action
+                      title="Follow Extension Settings"
+                      icon={Icon.ArrowClockwise}
+                      onAction={() => setBuiltinEnabledOverride(service.providerKey, undefined)}
+                    />
+                  ) : null}
                   {moveActions(service.providerKey)}
                   {addProviderSection()}
                 </ActionPanel>
@@ -348,14 +382,20 @@ function getAIProviderAccessories(profile: AIProviderProfile, runnable: boolean)
   return [{ tag: "AI Provider" }, { tag: getAIProviderStatusTag(profile, runnable) }];
 }
 
-function getBuiltinPreferenceStatusTag(service: BuiltinProvider) {
-  const { enabledInPreferences, implicitlyEnabledBy } = getBuiltinProviderPreferenceStatus(service, myPreferences);
-  if (!enabledInPreferences && implicitlyEnabledBy) {
-    return { value: `Enabled via ${implicitlyEnabledBy}`, color: Color.Green };
+function getBuiltinStatusAccessory(status: BuiltinProviderStatus): List.Item.Accessory {
+  if (status.mode === "supplement") {
+    return { tag: { value: `Enabled via ${status.implicitlyEnabledBy}`, color: Color.Green } };
   }
-  return enabledInPreferences
-    ? { value: "Enabled", color: Color.Green }
-    : { value: "Disabled", color: Color.SecondaryText };
+
+  const enabled = status.mode === "standalone";
+  const label = enabled ? "Enabled" : "Disabled";
+  return {
+    tag: {
+      value: status.hasOverride ? `${label}*` : label,
+      color: enabled ? Color.Green : Color.SecondaryText,
+    },
+    tooltip: status.hasOverride ? "Overrides Extension Settings" : undefined,
+  };
 }
 
 function getConfigurationErrorMessage(controller: AIProvidersController): string {
