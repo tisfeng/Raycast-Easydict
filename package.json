@@ -38,7 +38,7 @@
       "name": "manage-providers",
       "title": "Manage Providers",
       "subtitle": "Easydict",
-      "description": "Order and toggle built-in providers, and configure AI providers.",
+      "description": "Configure translation and dictionary providers.",
       "mode": "view"
     },
     {
