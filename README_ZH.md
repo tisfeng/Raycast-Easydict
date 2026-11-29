@@ -157,7 +157,7 @@ npm run dev
 | **OCR Translate** | 框选屏幕区域进行本地 OCR 识别并自动翻译 | macOS / Windows |
 | **Select OCR Language** | 选择本机已安装的 Windows OCR 识别语言 | 仅 Windows |
 | **Favorite Words** | 离线浏览与管理已收藏单词，支持导出至 Anki | macOS / Windows |
-| **Manage Providers** | 配置 AI Provider，并自定义所有服务的展示顺序 | macOS / Windows |
+| **Manage Providers** | 配置翻译与词典 Provider | macOS / Windows |
 
 ### 划词查询
 
@@ -166,7 +166,7 @@ npm run dev
 根据使用习惯，建议为以下任一命令绑定全局快捷键（如 `Cmd+E`）：
 
 - **绑定 Search Word**：选中文本后按下快捷键即可查词，适合单次查阅。
-- **绑定 Search Selected Text**（推荐连续划词场景）：该命令会在 Raycast 抢占焦点前读取选中文本，并始终用新内容替换当前查询；相比之下，在窗口未关闭时再次唤起 **Search Word** 可能只回到上一次结果。若当前未选中任何文本，它会重新打开上一次查询，并恢复当时手动选定的目标语言。
+- **绑定 Search Selected Text**（推荐连续划词场景）：该命令会在 Raycast 抢占焦点前读取选中文本，并始终用新内容替换当前查询；相比之下，在窗口未关闭时再次唤起 **Search Word** 可能只回到上一次结果。若当前未选中任何文本，它会重新打开上一次查询并恢复当时手动选定的目标语言（保留 30 分钟，且会随 **Clear Query Cache** 一并清除）。
 
 ### 常用快捷键
 
@@ -196,7 +196,7 @@ Easydict 开箱即用，以下设置可按需在扩展设置（Extension Setting
 
 ### 管理 Provider 与 AI 服务
 
-运行 **Manage Providers** 命令，即可统一管理 AI Provider 以及所有内置服务的展示顺序：
+运行 **Manage Providers** 命令，即可统一配置翻译与词典 Provider：
 
 - **服务排序与启用**：使用 **Move Up** / **Move Down** 可调整任意服务的展示顺序，也可直接在此启用或停用词典与翻译服务。对于内置服务，在此修改启用状态会覆盖扩展设置中的对应开关（状态标签上会带 `*` 标记），选择 **Follow Extension Settings** 即可清除覆盖并恢复跟随扩展设置。内置服务的 API Key 及其他选项仍需在扩展设置中配置。
 - **连接 AI 服务**：支持 **Raycast AI** 与任意 **OpenAI 兼容接口**。扩展已内置常见服务商预设（OpenAI、Gemini、DeepSeek、OpenRouter、SiliconFlow、Zhipu GLM、Kimi、MiniMax、Xiaomi MiMo 等），选中后填入 API Key 并按需调整模型即可；如需补充其他预设，欢迎参考[贡献指南](https://github.com/tisfeng/Raycast-Easydict/blob/main/docs/development/adding-ai-provider.md)。

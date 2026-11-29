@@ -157,7 +157,7 @@ Once installed, the extension provides 6 commands in Raycast:
 | **OCR Translate** | Capture a screen region, recognize text locally with OCR, and translate it | macOS / Windows |
 | **Select OCR Language** | Choose an installed Windows OCR language for OCR Translate | Windows only |
 | **Favorite Words** | Browse and manage saved words offline, and export them to Anki | macOS / Windows |
-| **Manage Providers** | Configure AI providers and reorder all services | macOS / Windows |
+| **Manage Providers** | Configure translation and dictionary providers | macOS / Windows |
 
 ### Query Selected Text
 
@@ -166,7 +166,7 @@ Once installed, the extension provides 6 commands in Raycast:
 Depending on your workflow, assign a global hotkey (such as `Cmd+E`) to either command:
 
 - **Assign to Search Word**: Select text and press your hotkey to look it up—great for occasional single lookups.
-- **Assign to Search Selected Text** *(recommended for consecutive lookups)*: Reads the selection before Raycast takes focus and always replaces any search that is still open, whereas re-invoking **Search Word** while it is open may simply return to the previous search. If nothing is selected, it reopens the last query and restores any manually chosen target language.
+- **Assign to Search Selected Text** *(recommended for consecutive lookups)*: Reads the selection before Raycast takes focus and always replaces any search that is still open, whereas re-invoking **Search Word** while it is open may simply return to the previous search. If nothing is selected, it reopens the last query and restores any manually chosen target language (retained for 30 minutes and cleared with **Clear Query Cache**).
 
 ### Shortcuts
 
@@ -196,7 +196,7 @@ Extension Settings provides two language preferences—**First Language** (defau
 
 ### Providers and AI Services
 
-Run **Manage Providers** to configure AI providers and control the display order of every service:
+Run **Manage Providers** to configure translation and dictionary providers:
 
 - **Ordering and enabling services**: Use **Move Up** / **Move Down** to reorder any service, and enable or disable dictionary and translation services directly in **Manage Providers**. For built-in services, changes made here override the corresponding checkbox in Extension Settings (marked with `*` on the status tag)—use **Follow Extension Settings** to clear the override. API keys and other built-in service options are still configured in Extension Settings.
 - **Connecting AI providers**: Supports **Raycast AI** and any **OpenAI-compatible endpoint**. Built-in presets cover popular providers (OpenAI, Gemini, DeepSeek, OpenRouter, SiliconFlow, Zhipu GLM, Kimi, MiniMax, Xiaomi MiMo, and more)—pick a preset, add your API key, and adjust the model if needed. Missing your provider? See the [contribution guide](https://github.com/tisfeng/Raycast-Easydict/blob/main/docs/development/adding-ai-provider.md).
