@@ -3,6 +3,7 @@
 import { getSelectedText, launchCommand, LaunchType, showHUD } from "@raycast/api";
 
 import { getLastQuery } from "@/features/search/lastQuery";
+import { createSearchLaunchContext } from "@/features/search/launchContext";
 import { logError, logTrace } from "@/shared/logger";
 
 /**
@@ -21,11 +22,11 @@ export default async function command() {
   logTrace("SearchSelectedText", `selected text length: ${selectedText.length}`);
 
   try {
-    const selection = selectedText ? { text: selectedText } : (getLastQuery() ?? { text: "" });
+    const context = createSearchLaunchContext(selectedText ? { text: selectedText } : (getLastQuery() ?? { text: "" }));
     await launchCommand({
       name: "easydict",
       type: LaunchType.UserInitiated,
-      context: { selection },
+      context,
     });
   } catch (error) {
     logError("SearchSelectedText", `launch easydict error: ${error}`);
