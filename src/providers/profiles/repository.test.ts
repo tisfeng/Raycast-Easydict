@@ -64,6 +64,24 @@ describe("AI provider repository", () => {
     expect(await loadAIProviderState()).toEqual({ kind: "ready", state });
   });
 
+  it("preserves retired or unknown built-in provider overrides without invalidating stored profiles", async () => {
+    const state: StoredAIProviderState = {
+      version: 2,
+      migratedLegacyProviders: [],
+      profiles: [createProfile()],
+      builtinEnabled: {
+        "builtin:translation:Tencent Translate": false,
+        "builtin:dictionary:Youdao Dictionary": false,
+      },
+    };
+
+    storage.set(AI_PROVIDER_STORAGE_KEY, JSON.stringify(state));
+    expect(await loadAIProviderState()).toEqual({ kind: "ready", state });
+
+    await saveAIProviderState(state);
+    expect(await loadAIProviderState()).toEqual({ kind: "ready", state });
+  });
+
   it("round-trips structurally valid incomplete and unavailable profiles for later editing", async () => {
     const state: StoredAIProviderState = {
       version: 2,

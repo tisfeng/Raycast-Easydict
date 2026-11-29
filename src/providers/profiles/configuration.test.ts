@@ -141,12 +141,12 @@ describe("AI provider configuration loading", () => {
       "invalid",
     ],
     [
-      "an override with an unknown provider key",
+      "an override with an empty provider key",
       JSON.stringify({
         version: 2,
         profiles: [],
         migratedLegacyProviders: [],
-        builtinEnabled: { "builtin:translation:Unknown": true },
+        builtinEnabled: { "   ": true },
       }),
       "invalid",
     ],
