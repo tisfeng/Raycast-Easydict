@@ -186,17 +186,19 @@ function holdProviderConfiguration() {
   };
 }
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.resetAllMocks();
   provider.requests.length = 0;
   storage.clear();
-  await saveBuiltinSettings({ [youdaoKey]: false });
   setLastQuery("");
 });
 
 afterEach(cleanup);
 
 describe("Search Selected Text", () => {
+  beforeEach(async () => {
+    await saveBuiltinSettings({ [youdaoKey]: false });
+  });
   it("restores the manually selected target without applying it to the next selection", async () => {
     setLastQuery("previous");
     vi.mocked(getSelectedText).mockResolvedValue("  house \n");
@@ -321,6 +323,7 @@ describe("Search Word provider startup", () => {
   });
 
   it("keeps edits made while providers and the launch selection are still loading", async () => {
+    await saveBuiltinSettings({ [youdaoKey]: false });
     const selection = createDeferred<string>();
     vi.mocked(getSelectedText).mockReturnValueOnce(selection.promise);
     const finishLoading = holdProviderConfiguration();
@@ -335,10 +338,12 @@ describe("Search Word provider startup", () => {
   });
 });
 
+async function providerActions(type: TranslationType) {
+  return within(await screen.findByRole("region", { name: type }));
+}
+
 it("honors a disabled built-in from startup and restores its default without resetting other providers", async () => {
-  async function providerActions(type: TranslationType) {
-    return within(await screen.findByRole("region", { name: type }));
-  }
+  await saveBuiltinSettings({ [youdaoKey]: false });
 
   const manage = render(createElement(ManageProviders));
   const bing = await providerActions(TranslationType.Bing);
@@ -372,4 +377,49 @@ it("honors a disabled built-in from startup and restores its default without res
   await completeTranslation(0);
   expect(translationResults(TranslationType.Bing).getByText("Translation")).toBeTruthy();
   expect(provider.requests).toHaveLength(1);
+});
+
+describe("Manage Providers built-in overrides", () => {
+  it("drops the redundant override when toggling a default-enabled provider off and back on", async () => {
+    render(createElement(ManageProviders));
+    const bing = await providerActions(TranslationType.Bing);
+    expect(bing.getByText("Enabled")).toBeTruthy();
+    expect(bing.queryByRole("button", { name: "Follow Extension Settings" })).toBeNull();
+
+    fireEvent.click(bing.getByRole("button", { name: "Disable Provider" }));
+    await bing.findByRole("button", { name: "Enable Provider" });
+    expect(bing.getByText("Disabled*")).toBeTruthy();
+    expect(bing.getByRole("button", { name: "Follow Extension Settings" })).toBeTruthy();
+
+    fireEvent.click(bing.getByRole("button", { name: "Enable Provider" }));
+    await bing.findByRole("button", { name: "Disable Provider" });
+    expect(bing.getByText("Enabled")).toBeTruthy();
+    expect(bing.queryByText("Enabled*")).toBeNull();
+    expect(bing.queryByRole("button", { name: "Follow Extension Settings" })).toBeNull();
+  });
+
+  it("supports promoting, restoring, and disabling a supplement-enabled provider", async () => {
+    render(createElement(ManageProviders));
+    const youdao = await providerActions(TranslationType.Youdao);
+    expect(youdao.getByText("Enabled via Youdao Dictionary")).toBeTruthy();
+    expect(youdao.getByRole("button", { name: "Enable Provider" })).toBeTruthy();
+    expect(youdao.getByRole("button", { name: "Disable Provider" })).toBeTruthy();
+    expect(youdao.queryByRole("button", { name: "Follow Extension Settings" })).toBeNull();
+
+    fireEvent.click(youdao.getByRole("button", { name: "Enable Provider" }));
+    await youdao.findByRole("button", { name: "Follow Extension Settings" });
+    expect(youdao.getByText("Enabled*")).toBeTruthy();
+    expect(youdao.getByRole("button", { name: "Disable Provider" })).toBeTruthy();
+    expect(youdao.queryByRole("button", { name: "Enable Provider" })).toBeNull();
+
+    fireEvent.click(youdao.getByRole("button", { name: "Follow Extension Settings" }));
+    await youdao.findByText("Enabled via Youdao Dictionary");
+    expect(youdao.queryByRole("button", { name: "Follow Extension Settings" })).toBeNull();
+
+    fireEvent.click(youdao.getByRole("button", { name: "Disable Provider" }));
+    await youdao.findByRole("button", { name: "Follow Extension Settings" });
+    expect(youdao.getByText("Disabled*")).toBeTruthy();
+    expect(youdao.getByRole("button", { name: "Enable Provider" })).toBeTruthy();
+    expect(youdao.queryByRole("button", { name: "Disable Provider" })).toBeNull();
+  });
 });

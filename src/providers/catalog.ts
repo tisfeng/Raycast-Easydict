@@ -67,7 +67,7 @@ export type BuiltinProviderStatus =
   | { mode: "standalone" | "disabled"; hasOverride: boolean }
   | { mode: "supplement"; hasOverride: false; implicitlyEnabledBy: string };
 
-export function getBuiltinProviderPreferenceStatus(
+export function getBuiltinProviderStatus(
   provider: BuiltinProvider,
   preferences: Preferences,
   overrides?: BuiltinEnabledOverrides,
@@ -100,15 +100,19 @@ export function getBuiltinProviderPreferenceStatus(
 }
 
 export function withBuiltinEnabledOverride(
+  provider: BuiltinProvider,
+  preferences: Preferences,
   overrides: BuiltinEnabledOverrides | undefined,
-  providerKey: string,
   enabled: boolean | undefined,
 ): BuiltinEnabledOverrides | undefined {
   const next = { ...overrides };
-  if (enabled === undefined) {
-    delete next[providerKey];
-  } else {
-    next[providerKey] = enabled;
+  delete next[provider.providerKey];
+  if (enabled !== undefined) {
+    const defaultStatus = getBuiltinProviderStatus(provider, preferences, next);
+    const targetMode = enabled ? "standalone" : "disabled";
+    if (defaultStatus.mode !== targetMode) {
+      next[provider.providerKey] = enabled;
+    }
   }
   return Object.keys(next).length > 0 ? next : undefined;
 }

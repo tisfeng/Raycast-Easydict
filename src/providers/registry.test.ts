@@ -6,7 +6,12 @@ import type { QueryInput } from "@/core/results/types";
 import { getAIProviderCacheIdentity } from "@/providers/profiles/cacheIdentity";
 import type { OpenAICompatibleProfile, StoredAIProviderState } from "@/providers/profiles/types";
 
-import { builtinProviderCatalog, getBuiltinProviderKey, getBuiltinProviderPreferenceStatus } from "./catalog";
+import {
+  builtinProviderCatalog,
+  getBuiltinProviderKey,
+  getBuiltinProviderStatus,
+  withBuiltinEnabledOverride,
+} from "./catalog";
 import { getAIProviderKey, getCombinedProviderOrder } from "./order";
 import { resolveProviderServices } from "./registry";
 
@@ -146,11 +151,11 @@ describe("combined provider registry", () => {
   it("reports implicit preference enablement while applying its query restrictions at runtime", () => {
     const deepL = builtinProviderCatalog.find((provider) => provider.type === TranslationType.DeepL)!;
     const youdao = builtinProviderCatalog.find((provider) => provider.type === TranslationType.Youdao)!;
-    expect(getBuiltinProviderPreferenceStatus(deepL, myPreferences)).toMatchObject({
+    expect(getBuiltinProviderStatus(deepL, myPreferences)).toMatchObject({
       mode: "supplement",
       implicitlyEnabledBy: "Linguee",
     });
-    expect(getBuiltinProviderPreferenceStatus(youdao, myPreferences)).toMatchObject({
+    expect(getBuiltinProviderStatus(youdao, myPreferences)).toMatchObject({
       mode: "supplement",
       implicitlyEnabledBy: "Youdao Dictionary",
     });
@@ -246,5 +251,49 @@ describe("combined provider registry", () => {
     expect(after.translationServices.map((service) => service.type)).not.toContain(TranslationType.OpenAI);
     expect(after.translationServices.map((service) => service.type)).not.toContain(TranslationType.Gemini);
     expect(after.dictionaryServices.map((service) => service.type)).not.toContain(DictionaryType.AI);
+  });
+
+  it("drops redundant overrides when toggling a default-enabled provider back on", () => {
+    const bing = builtinProviderCatalog.find((provider) => provider.type === TranslationType.Bing)!;
+    const disabled = withBuiltinEnabledOverride(bing, myPreferences, undefined, false);
+    expect(disabled).toEqual({ [bing.providerKey]: false });
+    expect(withBuiltinEnabledOverride(bing, myPreferences, disabled, true)).toBeUndefined();
+  });
+
+  it("stores standalone and disabled overrides for supplement providers and cleans redundant overrides", () => {
+    const youdaoTranslate = builtinProviderCatalog.find((provider) => provider.type === TranslationType.Youdao)!;
+    const youdaoDictKey = getBuiltinProviderKey("dictionary", DictionaryType.Youdao);
+
+    const enabled = withBuiltinEnabledOverride(youdaoTranslate, myPreferences, undefined, true);
+    expect(enabled).toEqual({ [youdaoTranslate.providerKey]: true });
+
+    const disabled = withBuiltinEnabledOverride(youdaoTranslate, myPreferences, enabled, false);
+    expect(disabled).toEqual({ [youdaoTranslate.providerKey]: false });
+
+    expect(withBuiltinEnabledOverride(youdaoTranslate, myPreferences, disabled, undefined)).toBeUndefined();
+    expect(getBuiltinProviderStatus(youdaoTranslate, myPreferences, undefined)).toMatchObject({
+      mode: "supplement",
+      implicitlyEnabledBy: DictionaryType.Youdao,
+      hasOverride: false,
+    });
+
+    const dictDisabled = { [youdaoDictKey]: false };
+    expect(withBuiltinEnabledOverride(youdaoTranslate, myPreferences, dictDisabled, false)).toEqual(dictDisabled);
+    expect(withBuiltinEnabledOverride(youdaoTranslate, myPreferences, dictDisabled, true)).toEqual({
+      [youdaoDictKey]: false,
+      [youdaoTranslate.providerKey]: true,
+    });
+  });
+
+  it("ignores retired or unknown built-in override keys when resolving services", () => {
+    const { dictionaryServices, translationServices } = resolveProviderServices({
+      version: 2,
+      profiles: [],
+      migratedLegacyProviders: [],
+      builtinEnabled: { "builtin:translation:Tencent Translate": false },
+    });
+
+    expect(dictionaryServices).toHaveLength(3);
+    expect(translationServices).toHaveLength(9);
   });
 });

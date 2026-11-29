@@ -3,7 +3,7 @@
 import { myPreferences } from "@/consts";
 import { TranslationType } from "@/core/results/kinds";
 import type { QueryInput, RuntimeServiceConfig } from "@/core/results/types";
-import { builtinTranslationProviders, getBuiltinProviderPreferenceStatus } from "@/providers/catalog";
+import { builtinTranslationProviders, getBuiltinProviderStatus } from "@/providers/catalog";
 import { getLingueeWebDictionaryURL } from "@/providers/dictionary/linguee/url";
 import { getYoudaoWebDictionaryURL } from "@/providers/dictionary/youdao/utils";
 import type { BuiltinEnabledOverrides } from "@/providers/profiles/types";
@@ -73,7 +73,7 @@ function canSupplementDictionary(type: TranslationType, query: QueryInput): bool
 
 export function createBuiltinTranslationServices(overrides?: BuiltinEnabledOverrides): TranslationServiceConfig[] {
   return builtinTranslationProviders.map((service) => {
-    const { mode } = getBuiltinProviderPreferenceStatus(service, myPreferences, overrides);
+    const { mode } = getBuiltinProviderStatus(service, myPreferences, overrides);
     return {
       ...service,
       cacheIdentity: getBuiltinTranslationCacheIdentity(service.type),
