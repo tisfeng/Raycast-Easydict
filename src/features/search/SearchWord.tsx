@@ -172,7 +172,7 @@ export default function SearchWord({ initialQueryText, initialTargetLanguage }: 
     if (!providersReady || startedSearching.current || !searchText) return;
     startedSearching.current = true;
     queryText(searchText, targetLanguage);
-  }, [providersReady, searchText, manualTargetLanguage, targetLanguage, queryText]);
+  }, [providersReady, searchText, targetLanguage, queryText]);
 
   /**
    * User select target language manually.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { myPreferences } from "@/consts";
 import { playQueryWordAudio } from "@/core/audio";
@@ -27,7 +27,12 @@ function createViewReader(runner: QueryRunner) {
   return () => {
     const next = runner.getSnapshot();
     if (next !== snapshot) {
-      if (next.queryResults !== snapshot.queryResults) projection = projectResults(next);
+      if (
+        next.queryResults !== snapshot.queryResults ||
+        next.supplementOnlyServiceIds !== snapshot.supplementOnlyServiceIds
+      ) {
+        projection = projectResults(next);
+      }
       snapshot = next;
       view = { ...next, ...projection, listEpoch: projection.hasVisibleItems ? next.queryGeneration : view.listEpoch };
     }
@@ -59,7 +64,7 @@ export function useQueryEngine(initialFromLanguage: LanguageItem, serviceSnapsho
       });
     };
   }, [runner]);
-  useEffect(() => runner.setServices(serviceSnapshot), [runner, serviceSnapshot]);
+  useLayoutEffect(() => runner.setServices(serviceSnapshot), [runner, serviceSnapshot]);
 
   return {
     ...view,
