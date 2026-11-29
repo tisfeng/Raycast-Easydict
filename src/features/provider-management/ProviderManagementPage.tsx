@@ -24,7 +24,7 @@ import {
   type BuiltinProvider,
   builtinProviderCatalog,
   type BuiltinProviderStatus,
-  getBuiltinProviderPreferenceStatus,
+  getBuiltinProviderStatus,
   withBuiltinEnabledOverride,
 } from "@/providers/catalog";
 import {
@@ -106,10 +106,10 @@ export default function ProviderManagementPage({ controller }: { controller: AIP
     }
   }
 
-  async function setBuiltinEnabledOverride(providerKey: string, enabled: boolean | undefined) {
+  async function setBuiltinEnabledOverride(service: BuiltinProvider, enabled: boolean | undefined) {
     try {
       await controller.update((storedState) => {
-        const nextOverrides = withBuiltinEnabledOverride(storedState.builtinEnabled, providerKey, enabled);
+        const nextOverrides = withBuiltinEnabledOverride(service, myPreferences, storedState.builtinEnabled, enabled);
         const nextState = { ...storedState, builtinEnabled: nextOverrides };
         if (!nextOverrides) delete nextState.builtinEnabled;
         return nextState;
@@ -167,7 +167,8 @@ export default function ProviderManagementPage({ controller }: { controller: AIP
                 onAction={async () => {
                   const confirmed = await confirmAlert({
                     title: "Reset AI provider configuration?",
-                    message: "This permanently removes all saved dynamic providers and API keys.",
+                    message:
+                      "This permanently removes all saved dynamic providers, API keys, provider order, and built-in provider overrides.",
                     primaryAction: { title: "Reset", style: Alert.ActionStyle.Destructive },
                   });
                   if (!confirmed) return;
@@ -263,8 +264,7 @@ export default function ProviderManagementPage({ controller }: { controller: AIP
       {rows.map((row) => {
         if (row.kind === "builtin") {
           const { service } = row;
-          const status = getBuiltinProviderPreferenceStatus(service, myPreferences, builtinEnabled);
-          const listedAsEnabled = status.mode !== "disabled";
+          const status = getBuiltinProviderStatus(service, myPreferences, builtinEnabled);
           return (
             <List.Item
               key={service.providerKey}
@@ -274,17 +274,32 @@ export default function ProviderManagementPage({ controller }: { controller: AIP
               accessories={[{ tag: "Built-in" }, getBuiltinStatusAccessory(status)]}
               actions={
                 <ActionPanel>
-                  <Action
-                    title={listedAsEnabled ? "Disable Provider" : "Enable Provider"}
-                    icon={listedAsEnabled ? Icon.Pause : Icon.Play}
-                    onAction={() => setBuiltinEnabledOverride(service.providerKey, !listedAsEnabled)}
-                  />
+                  {status.mode === "supplement" ? (
+                    <>
+                      <Action
+                        title="Enable Provider"
+                        icon={Icon.Play}
+                        onAction={() => setBuiltinEnabledOverride(service, true)}
+                      />
+                      <Action
+                        title="Disable Provider"
+                        icon={Icon.Pause}
+                        onAction={() => setBuiltinEnabledOverride(service, false)}
+                      />
+                    </>
+                  ) : (
+                    <Action
+                      title={status.mode === "standalone" ? "Disable Provider" : "Enable Provider"}
+                      icon={status.mode === "standalone" ? Icon.Pause : Icon.Play}
+                      onAction={() => setBuiltinEnabledOverride(service, status.mode !== "standalone")}
+                    />
+                  )}
                   <Action title="Open Extension Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
                   {status.hasOverride ? (
                     <Action
                       title="Follow Extension Settings"
                       icon={Icon.ArrowClockwise}
-                      onAction={() => setBuiltinEnabledOverride(service.providerKey, undefined)}
+                      onAction={() => setBuiltinEnabledOverride(service, undefined)}
                     />
                   ) : null}
                   {moveActions(service.providerKey)}
@@ -384,7 +399,10 @@ function getAIProviderAccessories(profile: AIProviderProfile, runnable: boolean)
 
 function getBuiltinStatusAccessory(status: BuiltinProviderStatus): List.Item.Accessory {
   if (status.mode === "supplement") {
-    return { tag: { value: `Enabled via ${status.implicitlyEnabledBy}`, color: Color.Green } };
+    return {
+      tag: { value: `Enabled via ${status.implicitlyEnabledBy}`, color: Color.Green },
+      tooltip: `Used as a supplement by ${status.implicitlyEnabledBy}`,
+    };
   }
 
   const enabled = status.mode === "standalone";

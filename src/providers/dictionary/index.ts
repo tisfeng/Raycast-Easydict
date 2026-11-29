@@ -3,7 +3,7 @@
 import { myPreferences } from "@/consts";
 import { DictionaryType } from "@/core/results/kinds";
 import type { QueryInput, RuntimeServiceConfig } from "@/core/results/types";
-import { builtinDictionaryProviders, getBuiltinProviderPreferenceStatus } from "@/providers/catalog";
+import { builtinDictionaryProviders, getBuiltinProviderStatus } from "@/providers/catalog";
 import { getYoudaoWebDictionaryURL } from "@/providers/dictionary/youdao/utils";
 import type { BuiltinEnabledOverrides } from "@/providers/profiles/types";
 import { checkIsWord } from "@/providers/shared/utils";
@@ -39,7 +39,7 @@ function supportsQuery(type: DictionaryType, query: QueryInput): boolean {
 
 export function createBuiltinDictionaryServices(overrides?: BuiltinEnabledOverrides): DictionaryServiceConfig[] {
   return builtinDictionaryProviders.map((service) => {
-    const { mode } = getBuiltinProviderPreferenceStatus(service, myPreferences, overrides);
+    const { mode } = getBuiltinProviderStatus(service, myPreferences, overrides);
     return {
       ...service,
       cacheIdentity: service.type,
