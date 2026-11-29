@@ -35,12 +35,10 @@ export function resolveProviderServices(
   const translationServices = createBuiltinTranslationServices(state?.builtinEnabled);
   const dictionaryServices = createBuiltinDictionaryServices(state?.builtinEnabled);
   for (const profile of profiles) {
+    if (!profile.enabled) continue;
     const runtime = resolveAIProviderRuntimeConfig(profile);
-    const getConfig = () => {
-      if (runtime.kind === "issue") throw new Error(runtime.message);
-      return runtime.config;
-    };
-    const enabled = profile.enabled && runtime.kind === "ready";
+    if (runtime.kind === "issue") continue;
+    const { config } = runtime;
     const isDictionaryQuery = (query: QueryInput) =>
       profile.wordResultMode === "dictionary" && isAIDictionaryCandidate(query);
     const common = {
@@ -54,8 +52,8 @@ export function resolveProviderServices(
       id: `profile:${profile.id}`,
       cacheIdentity: getAIProviderCacheIdentity(profile, AI_TRANSLATION_PROMPT_VERSION),
       type: TranslationType.OpenAI,
-      enabled: (query) => enabled && !isDictionaryQuery(query),
-      createProvider: () => createAITranslationProvider(getConfig()),
+      enabled: (query) => !isDictionaryQuery(query),
+      createProvider: () => createAITranslationProvider(config),
     });
     if (profile.wordResultMode === "dictionary") {
       dictionaryServices.push({
@@ -63,8 +61,8 @@ export function resolveProviderServices(
         id: `profile:${profile.id}:dictionary`,
         cacheIdentity: getAIProviderCacheIdentity(profile, AI_DICTIONARY_PROMPT_VERSION),
         type: DictionaryType.AI,
-        enabled: (query) => enabled && isDictionaryQuery(query),
-        createProvider: () => createAIDictionaryProvider(getConfig(), onNativeJSONUnsupported),
+        enabled: isDictionaryQuery,
+        createProvider: () => createAIDictionaryProvider(config, onNativeJSONUnsupported),
         canTriggerAutomaticAudio: false,
       });
     }
