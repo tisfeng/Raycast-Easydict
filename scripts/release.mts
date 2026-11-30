@@ -857,7 +857,23 @@ function commandStore(
   }
 }
 
-function commandBackfill(checkoutArgument: string | undefined, ref = "origin/main", apply = false, skipFetch = false) {
+export function commandBackfill(
+  checkoutArgument: string | undefined,
+  ref = "origin/main",
+  apply = false,
+  skipFetch = false,
+  rootDir = DEFAULT_REPO_ROOT,
+) {
+  const localDirty = git(rootDir, ["status", "--porcelain"]);
+  if (localDirty) {
+    if (apply) {
+      throw new Error("Working tree has uncommitted changes; commit or stash them before running backfill --apply.");
+    }
+    warn(
+      "Working tree has uncommitted changes; backfill compares against committed index files and requires a clean worktree for --apply.",
+    );
+  }
+
   const checkout = resolveCheckout(checkoutArgument);
   if (!skipFetch) {
     info(`Fetching origin in ${checkout}...`);
@@ -869,10 +885,10 @@ function commandBackfill(checkoutArgument: string | undefined, ref = "origin/mai
     throw new Error(`Could not read ${ref}:${EXTENSION_DIR} in the checkout`);
   }
 
-  const localFiles = git(DEFAULT_REPO_ROOT, ["ls-files"]).split("\n").filter(Boolean);
-  const ignored = ignoredFiles(localFiles);
+  const localFiles = git(rootDir, ["ls-files"]).split("\n").filter(Boolean);
+  const ignored = ignoredFiles(localFiles, rootDir);
   const local = new Map<string, string>();
-  for (const line of git(DEFAULT_REPO_ROOT, ["ls-files", "-s"]).split("\n")) {
+  for (const line of git(rootDir, ["ls-files", "-s"]).split("\n")) {
     const match = /^\d+ ([0-9a-f]+) \d+\t(.+)$/.exec(line);
     if (match) local.set(match[2], match[1]);
   }
@@ -910,7 +926,7 @@ function commandBackfill(checkoutArgument: string | undefined, ref = "origin/mai
 
   for (const file of [...changed, ...added]) {
     const content = execFileSync("git", ["-C", checkout, "show", `${ref}:${EXTENSION_DIR}/${file}`]);
-    const destination = path.join(DEFAULT_REPO_ROOT, file);
+    const destination = path.join(rootDir, file);
     mkdirSync(path.dirname(destination), { recursive: true });
     writeFileSync(destination, content);
     ok(`Pulled ${file}`);
@@ -920,9 +936,9 @@ function commandBackfill(checkoutArgument: string | undefined, ref = "origin/mai
     warn(`Skipped deleting ${missingInStore.length} file(s) missing from Store; review and remove manually if needed.`);
   }
 
-  const enTop = parseChangelogEntries(readFileSync(resolvePaths().enPath, "utf8"), "CHANGELOG.md")[0];
+  const enTop = parseChangelogEntries(readFileSync(resolvePaths(rootDir).enPath, "utf8"), "CHANGELOG.md")[0];
   if (/^\d{4}-\d{2}-\d{2}$/.test(enTop.date)) {
-    const synced = backfillZhDate();
+    const synced = backfillZhDate(rootDir);
     ok(
       synced.updated
         ? `Synced date ${synced.date} into CHANGELOG_ZH.md and regenerated src/release-notes.ts`

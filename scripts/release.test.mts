@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,6 +12,7 @@ import {
   buildDraftFromCommits,
   buildReleaseMeta,
   checkReleaseNotes,
+  commandBackfill,
   compareVersions,
   composeStorePrBody,
   escapeTemplateLiteral,
@@ -410,5 +412,83 @@ describe("buildDraftFromCommits and store helpers", () => {
       url: "https://github.com/raycast/extensions/pull/102",
     });
     expect(selectMatchingStorePr(prs, "tisfeng")).toBeUndefined();
+  });
+});
+
+function initGitRepo(dir: string) {
+  execFileSync("git", ["-C", dir, "init", "-b", "main"], { stdio: "ignore" });
+  execFileSync("git", ["-C", dir, "config", "user.name", "Test User"], { stdio: "ignore" });
+  execFileSync("git", ["-C", dir, "config", "user.email", "test@example.com"], { stdio: "ignore" });
+  execFileSync("git", ["-C", dir, "config", "commit.gpgsign", "false"], { stdio: "ignore" });
+}
+
+describe("commandBackfill", () => {
+  it("rejects a dirty local worktree on --apply and succeeds cleanly when committed, including non-ASCII paths", () => {
+    const localDir = createTempRepo(
+      `# \`Easydict\` Changelog
+
+## [v3.8.0] - {PR_MERGE_DATE}
+
+### ✨ New Features
+
+- Added feature A.
+`,
+      `# \`Easydict\` 更新日志
+
+## [v3.8.0] - {PR_MERGE_DATE}
+
+### ✨ 新特性
+
+- 新增功能 A。
+`,
+    );
+    mkdirSync(path.join(localDir, "docs"), { recursive: true });
+    writeFileSync(path.join(localDir, "docs", "指南🍎.md"), "old guide\n", "utf8");
+    generateReleaseNotes(localDir);
+    initGitRepo(localDir);
+    execFileSync("git", ["-C", localDir, "add", "."], { stdio: "ignore" });
+    execFileSync("git", ["-C", localDir, "commit", "--no-verify", "-m", "initial"], { stdio: "ignore" });
+
+    const storeDir = mkdtempSync(path.join(os.tmpdir(), "easydict-store-"));
+    tempDirs.push(storeDir);
+    const extDir = path.join(storeDir, "extensions", "easydict");
+    mkdirSync(path.join(extDir, "docs"), { recursive: true });
+    mkdirSync(path.join(extDir, "src"), { recursive: true });
+    writeFileSync(
+      path.join(extDir, "CHANGELOG.md"),
+      `# \`Easydict\` Changelog
+
+## [v3.8.0] - 2026-12-05
+
+### ✨ New Features
+
+- Added feature A.
+`,
+      "utf8",
+    );
+    writeFileSync(path.join(extDir, "docs", "指南🍎.md"), "updated guide\n", "utf8");
+    writeFileSync(
+      path.join(extDir, "src", "release-notes.ts"),
+      readFileSync(path.join(localDir, "src", "release-notes.ts")),
+    );
+    initGitRepo(storeDir);
+    execFileSync("git", ["-C", storeDir, "add", "."], { stdio: "ignore" });
+    execFileSync("git", ["-C", storeDir, "commit", "--no-verify", "-m", "store merge"], { stdio: "ignore" });
+
+    // Uncommitted local edit must not be overwritten by backfill --apply
+    const dirtyChangelog = `${readFileSync(path.join(localDir, "CHANGELOG.md"), "utf8")}- Uncommitted local bullet.\n`;
+    writeFileSync(path.join(localDir, "CHANGELOG.md"), dirtyChangelog, "utf8");
+
+    expect(() => commandBackfill(storeDir, "HEAD", true, true, localDir)).toThrow(/uncommitted changes/);
+    expect(readFileSync(path.join(localDir, "CHANGELOG.md"), "utf8")).toBe(dirtyChangelog);
+
+    // Restore clean worktree and apply backfill
+    execFileSync("git", ["-C", localDir, "checkout", "--", "CHANGELOG.md"], { stdio: "ignore" });
+    commandBackfill(storeDir, "HEAD", true, true, localDir);
+
+    expect(readFileSync(path.join(localDir, "CHANGELOG.md"), "utf8")).toContain("## [v3.8.0] - 2026-12-05");
+    expect(readFileSync(path.join(localDir, "CHANGELOG_ZH.md"), "utf8")).toContain("## [v3.8.0] - 2026-12-05");
+    expect(readFileSync(path.join(localDir, "docs", "指南🍎.md"), "utf8")).toBe("updated guide\n");
+    expect(checkReleaseNotes(localDir)).toEqual({ version: "3.8.0", date: "2026-12-05" });
   });
 });
