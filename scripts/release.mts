@@ -97,7 +97,7 @@ function warn(message: string) {
 }
 
 function git(dir: string, args: string[]): string {
-  return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
+  return execFileSync("git", ["-c", "core.quotepath=false", "-C", dir, ...args], { encoding: "utf8" }).trim();
 }
 
 export function isStoreExcluded(file: string): boolean {
@@ -548,7 +548,9 @@ function itemPath(line: string): string {
 }
 
 function treeBlobs(dir: string, revision: string): Map<string, string> {
-  const output = execFileSync("git", ["-C", dir, "ls-tree", "-r", revision], { encoding: "utf8" });
+  const output = execFileSync("git", ["-c", "core.quotepath=false", "-C", dir, "ls-tree", "-r", revision], {
+    encoding: "utf8",
+  });
   const blobs = new Map<string, string>();
   for (const line of output.split("\n")) {
     const match = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(line);
@@ -610,19 +612,48 @@ function lookupPrAuthor(prNumber: string): string | undefined {
   }
 }
 
-function findOpenStorePr(head: string): { number: number; url: string } | undefined {
+export interface StorePrCandidate {
+  number?: number;
+  url?: string;
+  headRepositoryOwner?: { login?: string } | null;
+}
+
+export function selectMatchingStorePr(
+  prs: StorePrCandidate[],
+  owner: string,
+): { number: number; url: string } | undefined {
+  const expectedOwner = owner.toLowerCase();
+  const match = prs.find(
+    (pr) =>
+      typeof pr.number === "number" &&
+      typeof pr.url === "string" &&
+      pr.headRepositoryOwner?.login?.toLowerCase() === expectedOwner,
+  );
+  return match && typeof match.number === "number" && typeof match.url === "string"
+    ? { number: match.number, url: match.url }
+    : undefined;
+}
+
+function findOpenStorePr(owner: string, branch: string): { number: number; url: string } | undefined {
   try {
     const raw = execFileSync(
       "gh",
-      ["pr", "list", "-R", "raycast/extensions", "--head", head, "--state", "open", "--json", "number,url"],
+      [
+        "pr",
+        "list",
+        "-R",
+        "raycast/extensions",
+        "--head",
+        branch,
+        "--state",
+        "open",
+        "--json",
+        "number,url,headRepositoryOwner",
+      ],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
     ).trim();
-    const prs = JSON.parse(raw) as Array<{ number?: number; url?: string }>;
-    const first = prs[0];
-    if (first && typeof first.number === "number" && typeof first.url === "string") {
-      return { number: first.number, url: first.url };
-    }
-    return undefined;
+    const prs = JSON.parse(raw) as StorePrCandidate[];
+    return selectMatchingStorePr(prs, owner);
   } catch {
     return undefined;
   }
@@ -732,7 +763,7 @@ function commandStore(
   const pullRequestTitle = title ?? "Update easydict extension";
   const body = composeStorePrBody(template, checked.version, enTop.body);
   const prHeadSpec = `${fork.account}:${headBranch}`;
-  const existingPr = findOpenStorePr(prHeadSpec);
+  const existingPr = findOpenStorePr(fork.account, headBranch);
 
   const target = path.join(checkout, EXTENSION_DIR);
   if (!apply) {
@@ -792,9 +823,17 @@ function commandStore(
   writeFileSync(bodyFile, `${body}\n`, "utf8");
 
   if (existingPr) {
-    execFileSync("gh", ["pr", "edit", String(existingPr.number), "-R", "raycast/extensions", "--body-file", bodyFile], {
-      stdio: "inherit",
-    });
+    const editArgs = [
+      "pr",
+      "edit",
+      String(existingPr.number),
+      "-R",
+      "raycast/extensions",
+      "--body-file",
+      bodyFile,
+      ...(title ? ["--title", title] : []),
+    ];
+    execFileSync("gh", editArgs, { stdio: "inherit" });
     ok(`Updated Store PR #${existingPr.number}: ${existingPr.url}`);
   } else {
     execFileSync(

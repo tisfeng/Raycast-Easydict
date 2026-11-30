@@ -22,6 +22,7 @@ import {
   isValidDate,
   parseChangelogEntries,
   renderReleaseNotesModule,
+  selectMatchingStorePr,
   suggestNextVersion,
 } from "./release.mts";
 
@@ -388,5 +389,26 @@ describe("buildDraftFromCommits and store helpers", () => {
     expect(isStoreExcluded(".github/workflows/release.yml")).toBe(true);
     expect(isStoreExcluded("CHANGELOG.md")).toBe(false);
     expect(isStoreExcluded("src/release-notes.ts")).toBe(false);
+  });
+
+  it("matches an open Store PR by fork owner case-insensitively", () => {
+    const prs = [
+      {
+        number: 101,
+        url: "https://github.com/raycast/extensions/pull/101",
+        headRepositoryOwner: { login: "someone-else" },
+      },
+      {
+        number: 102,
+        url: "https://github.com/raycast/extensions/pull/102",
+        headRepositoryOwner: { login: "MaxChang3" },
+      },
+    ];
+
+    expect(selectMatchingStorePr(prs, "maxchang3")).toEqual({
+      number: 102,
+      url: "https://github.com/raycast/extensions/pull/102",
+    });
+    expect(selectMatchingStorePr(prs, "tisfeng")).toBeUndefined();
   });
 });
