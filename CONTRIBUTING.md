@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-1. Branch from `dev/release` — `main` only carries released code.
+1. Branch from `main`.
 2. Run the CI checks before opening the pull request:
 
    ```bash
@@ -29,14 +29,14 @@ npm run dev
    npm run build
    ```
 
-3. Open the pull request against `dev/release` with a conventional title: `type(scope): summary`.
+3. Open the pull request against `main` with a conventional title in the form `type(scope): summary`.
 
 ## Guidelines
 
 - Keep changes focused; describe the user-visible effect and how you tested it.
 - Add tests for new behavior and regressions.
 - Update `README.md` (and `README_ZH.md` if you can) for user-visible changes.
-- Don't edit `CHANGELOG.md` or `src/consts.ts`; maintainers curate release notes and versions.
+- Maintainers update `CHANGELOG.md` and `CHANGELOG_ZH.md` and regenerate `src/release-notes.ts` during [release preparation](docs/development/releasing.md#release-steps).
 - For larger changes, open an issue first.
 - [`AGENTS.md`](AGENTS.md) summarizes the architecture and `docs/development/` has focused guides.
 

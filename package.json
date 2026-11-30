@@ -129,6 +129,8 @@
     "postinstall": "npx simple-git-hooks",
     "eslint": "eslint src/ --fix",
     "docs:gen": "automd",
+    "release:notes": "node scripts/release.mts notes",
+    "release:check": "node scripts/release.mts check",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:windows": "powershell.exe -NoLogo -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -File tests/windows-native.ps1 -RequireOcr"

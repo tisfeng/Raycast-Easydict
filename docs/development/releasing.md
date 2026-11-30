@@ -1,80 +1,70 @@
 # Releasing to the Raycast Store
 
-Check the current Store submission requirements before preparing the Store PR. See [Raycast's Store preparation guide](https://developers.raycast.com/basics/prepare-an-extension-for-store.md).
+Check the current Store submission requirements before opening a Store PR. See [Raycast's Store preparation guide](https://developers.raycast.com/basics/prepare-an-extension-for-store.md).
 
 ## Branch model
 
-Develop on branches that merge into `dev/release`, the development and pre-release branch; `main` only carries released code. The Store receives the extension through a pull request against `raycast/extensions`. Once that PR merges, `dev/release` merges into `main` and a new release is published.
+Feature and fix PRs merge directly into `main`. When preparing a release, cut a short-lived `release/vX.Y.Z` branch from `main`, keep a draft PR open until the Raycast Store PR merges, backfill Store changes onto the release branch, and merge the PR into `main`. Merging a `release/*` PR into `main` triggers [`.github/workflows/release.yml`](../../.github/workflows/release.yml) to tag the release (`X.Y.Z`) and publish the bilingual GitHub Release automatically with `GITHUB_TOKEN`.
 
 ```mermaid
 flowchart LR
-    features["feature branches"] --> dev["dev/release"]
-    dev -- "draft PR" --> main["main"]
-    dev -- "mirror" --> store["raycast/extensions PR"]
-    store -- "edits + merge date, synced back" --> dev
-    main --> release["tag + release"]
+    features["feature branches"] --> main["main"]
+    main --> rel["release/vX.Y.Z (draft PR)"]
+    rel -- "store --apply" --> store["raycast/extensions PR"]
+    store -- "backfill --apply" --> rel
+    rel -- "merge PR" --> main
+    main -- "auto tag X.Y.Z + release" --> gh["GitHub Release"]
 ```
 
 ## Release steps
 
-1. **Prepare `dev/release`** — merge the development branches that belong to this release. The top `CHANGELOG.md` entry already names the release and keeps the `{PR_MERGE_DATE}` placeholder; run `node scripts/release.mts prepare --apply` to adopt its version into `EASYDICT_VERSION`, then refresh the bilingual `RELEASE_MARKDOWN` in `src/consts.ts`. Run `npm run lint && npm test && npm run build` and `npm run docs:gen`; `node scripts/release.mts check` validates the trio and that the English release notes match the CHANGELOG section verbatim.
-2. **Open the draft PR** — `dev/release` → `main` in this repository, as a draft; it stays draft until the Store PR is merged.
-3. **Open the Store PR** — mirror the extension into the Store checkout and open a PR against `raycast/extensions` (see below).
-4. **Sync back** — every edit made on the Store PR, before or after it merges (reviewers, contributors, and the bot's automatic `{PR_MERGE_DATE}` replacement), comes back into `dev/release`, which also updates the draft PR.
-5. **Merge and release** — after the Store merge, mark the draft PR ready and merge it into `main` (main only takes merges through the PR), then tag `X.Y.Z` and publish the release from the `RELEASE_MARKDOWN` body.
+1. **Draft and generate release notes.** From `release/vX.Y.Z` branched off `main`, run `node scripts/release.mts draft` to list user-facing commits since the last tag (external PR authors are automatically looked up via `gh` for `Thanks` links when available). Add the new top entry to [`CHANGELOG.md`](../../CHANGELOG.md) and [`CHANGELOG_ZH.md`](../../CHANGELOG_ZH.md) using `## [vX.Y.Z] - {PR_MERGE_DATE}` (or `## [vX.Y.Z - Theme] - {PR_MERGE_DATE}`). Run `npm run release:notes` to regenerate [`src/release-notes.ts`](../../src/release-notes.ts), verify with `npm run release:check && npm run lint && npm test && npm run build`, and test the distribution build in Raycast.
+2. **Open a draft release PR.** Commit and push `release/vX.Y.Z`, then open a draft PR against `main`. Keep it as a draft until the Store PR merges.
+3. **Submit or update the Store PR.** Run `node scripts/release.mts store` to preview the mirror diff and Store PR, then `node scripts/release.mts store --apply` to fetch upstream, create or update `ext/easydict-vX.Y.Z`, mirror committed `HEAD`, push to your fork, and open or update the Store PR. During Store review, push fixes to `release/vX.Y.Z` and re-run `node scripts/release.mts store --apply`.
+4. **Backfill Store changes.** After the Store PR merges, run `node scripts/release.mts backfill --apply`. It fetches upstream, pulls back Store edits (such as the real merge date in `CHANGELOG.md` and recompressed metadata images), syncs the merge date into `CHANGELOG_ZH.md`, and regenerates `src/release-notes.ts`. Review `git diff`, verify with `npm run release:check`, and push to `release/vX.Y.Z`.
+5. **Merge to publish.** Mark the draft PR ready and merge `release/vX.Y.Z` into `main`. The `Publish GitHub Release` workflow verifies that both changelogs have a matching `YYYY-MM-DD` date, creates the bare semver tag `X.Y.Z` (tagging the merge commit when `main` stayed linear, or the PR head if `main` received newer commits during Store review), and publishes the bilingual GitHub Release via `softprops/action-gh-release@v3`.
+
+## Release notes
+
+[`CHANGELOG.md`](../../CHANGELOG.md) and [`CHANGELOG_ZH.md`](../../CHANGELOG_ZH.md) are the single sources of truth for English and Chinese release notes. `npm run release:notes` generates [`src/release-notes.ts`](../../src/release-notes.ts), which supplies `EASYDICT_VERSION` and `RELEASE_MARKDOWN` (including the collapsed previous release section). `npm run release:check` runs in CI and verifies that both changelogs agree on the top version and date and that `src/release-notes.ts` is up to date.
+
+Keep `{PR_MERGE_DATE}` in both changelogs until the Store PR merges; Raycast's bot replaces it in `CHANGELOG.md`, and `backfill --apply` propagates that date into `CHANGELOG_ZH.md`.
 
 ## Store checkout (once)
 
-Fork `raycast/extensions` on GitHub, then clone the upstream repository as a partial, sparse checkout that only materializes `extensions/easydict` — a full clone is several GB:
+Fork `raycast/extensions` on GitHub, then clone upstream as a partial, sparse checkout that only materializes `extensions/easydict` (a full clone is several GB):
 
 ```bash
 git clone --filter=blob:none --sparse git@github.com:raycast/extensions.git <checkout>
-# `origin` stays on the upstream, so `origin/main` is the PR's target base; the fork is only the push target
+# Keep `origin` on upstream so `origin/main` is the PR target; push release branches to `fork`
 cd <checkout>
-git remote add fork git@github.com:<your-account>/raycast-extensions.git   # any name works, e.g. a fork named `extensions`
+git remote add fork git@github.com:<your-account>/raycast-extensions.git
 git sparse-checkout set extensions/easydict
 ```
 
-## Store PR
+Set `RAYCAST_EXTENSIONS_CHECKOUT=<checkout>` in your shell profile to omit `--checkout` in the commands below.
+
+## Store and backfill commands
 
 ```bash
-# In the checkout: start from a fresh branch
-git -C <checkout> fetch origin
-git -C <checkout> reset --hard
-git -C <checkout> checkout -b ext/easydict-vX.Y.Z origin/main   # upstream main, the PR's target base
+# Preview and submit (or update during review) the Store PR
+node scripts/release.mts store
+node scripts/release.mts store --apply
+# Optional flags: --title '[Easydict] <summary>' --branch <name> --remote <name> --checkout <path>
 
-# From this repository: mirror the committed content over (untracked files never ship)
-node scripts/release.mts sync --checkout <checkout>          # dry run
-node scripts/release.mts sync --checkout <checkout> --apply
-
-# In the checkout: commit, push, and open the PR
-git -C <checkout> add extensions/easydict
-git -C <checkout> commit -m "feat(easydict): release vX.Y.Z"
-git -C <checkout> push fork HEAD
-node scripts/release.mts pr --checkout <checkout>            # preview the PR
-node scripts/release.mts pr --checkout <checkout> --apply    # open it
+# Preview and apply Store merge backfill
+node scripts/release.mts backfill
+node scripts/release.mts backfill --apply
+# Optional flags: --ref <git-ref> --no-fetch --checkout <path>
 ```
 
-The `pr` command reads `.github/pull_request_template.md` from `origin/main`, fills `## Description` with the release notes, keeps the `## Screencast` note, ticks the `## Checklist`, detects the fork remote automatically, and opens the PR against `raycast/extensions:main`. It titles pure updates `Update easydict extension`; pass `--title '[Easydict] <summary>'` when the release carries a specific feature, `--branch` when the checkout is on another branch, and `--remote` when the fork remote cannot be detected (any fork name works, e.g. `extensions`).
+The `store` command validates `npm run release:check`, fetches `origin` in the Store checkout, reads `.github/pull_request_template.md` from `origin/main`, fills `## Description` with the latest English changelog entry, ticks the checklist, detects the fork remote automatically, and either creates a new PR against `raycast/extensions:main` or updates the existing open PR for that branch.
 
-Confirm the checklist claims before opening — the distribution build must have been tested in Raycast. The checkout path can also come from `RAYCAST_EXTENSIONS_CHECKOUT` instead of `--checkout`.
-
-Review the Store PR diff against its target branch. For manifest changes, check whether command IDs, saved preferences, defaults, or shortcuts affect existing users and document intentional breaking changes in the release entry. For UI changes, check platform support and whether the Store screenshots still show the affected flow. See [Raycast's review rules](https://github.com/raycast/extensions/blob/main/.greptile/config.json).
-
-The mirror and backfill skip repository-only files such as agent guidance, review bot configuration, development guides, and the release script. The mirror leaves copies already present in the Store checkout in place. When updating an open Store PR that already changed these paths, restore them to the PR base and remove any of these paths added by the PR.
-
-## Sync back
-
-```bash
-node scripts/release.mts backfill --checkout <checkout> --ref origin/main
-```
-
-The command reports the files that differ between the Store copy (`origin/main` by default, or pass the PR branch as `--ref`) and this repository, including the expected `CHANGELOG.md` date and the recompressed metadata images. Pull a file back with `git -C <checkout> show <ref>:extensions/easydict/<path> > <path>`, then commit it on `dev/release`.
+Confirm the checklist items before passing `--apply` — the distribution build must be tested in Raycast. Review the Store PR diff for manifest changes (command IDs, preferences, defaults, shortcuts), platform support, and screenshots. See [Raycast's review rules](https://github.com/raycast/extensions/blob/main/.greptile/config.json).
 
 ## Notes
 
-- The mirror copies committed content (`git archive HEAD`). It uses `--delete` for files it mirrors, so start from a clean checkout on a fresh branch.
-- macOS ships openrsync: a dry run prints nothing without `-i`, which the sync script passes for you.
-- Between releases, the top `CHANGELOG.md` entry can name an unreleased version while `EASYDICT_VERSION` still names the last release; CI accepts this with `node scripts/release.mts check --development`, while the strict `check` is for release preparation.
-- Commit only `extensions/easydict` in the checkout, and keep `{PR_MERGE_DATE}` here until the Store side replaces it with the real date and you sync that back.
-- Avoid `ray publish`: it re-clones the upstream repository and merges the published branch into the working directory. `npm run build` covers the same local validation.
+- `store` copies committed content via `git archive HEAD` and mirrors with `rsync --delete`, skipping repository-only files listed in `STORE_EXCLUDED_PATHS` inside [`scripts/release.mts`](../../scripts/release.mts) (such as `.github/`, `CHANGELOG_ZH.md`, `AGENTS.md`, `docs/development/`, and the release script/tests).
+- `backfill --apply` never deletes files that are missing from the Store copy automatically; it reports them for manual review.
+- You can re-run or publish any existing version manually from **Actions → Publish GitHub Release → Run workflow**.
+- Avoid `ray publish`: it re-clones upstream and merges the published branch into your working directory. `npm run build` covers the same local validation.
