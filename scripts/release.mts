@@ -670,12 +670,12 @@ function branchExists(dir: string, branchName: string): boolean {
   }
 }
 
-function mirrorHeadIntoTarget(target: string, apply: boolean): string[] {
+function mirrorHeadIntoTarget(target: string, apply: boolean, rootDir = DEFAULT_REPO_ROOT): string[] {
   const base = ["-a", "--delete", ...MIRROR_EXCLUDES];
   const stage = mkdtempSync(path.join(os.tmpdir(), "easydict-mirror-"));
   const archive = `${stage}.tar`;
   try {
-    execFileSync("git", ["-C", DEFAULT_REPO_ROOT, "archive", "--format=tar", "-o", archive, "HEAD"]);
+    execFileSync("git", ["-C", rootDir, "archive", "--format=tar", "-o", archive, "HEAD"]);
     execFileSync("tar", ["-xf", archive, "-C", stage]);
 
     const listing = execFileSync("rsync", ["-n", "-c", "-i", ...base, `${stage}/`, `${target}/`], {
@@ -724,27 +724,33 @@ function commandDraft(sinceArg: string | undefined, includeAll: boolean) {
   info(draft.markdown);
 }
 
-function commandStore(
+export function commandStore(
   checkoutArgument: string | undefined,
   title: string | undefined,
   branchOverride: string | undefined,
   remote: string | undefined,
   apply: boolean,
+  rootDir = DEFAULT_REPO_ROOT,
 ) {
-  const prefix = git(DEFAULT_REPO_ROOT, ["rev-parse", "--show-prefix"]);
+  const prefix = git(rootDir, ["rev-parse", "--show-prefix"]);
   if (prefix) {
     throw new Error("Run store from the Easydict repository root, never from the copy inside the Store checkout.");
   }
 
-  const checked = checkReleaseNotes();
-  const { enPath } = resolvePaths();
+  const localStatus = git(rootDir, ["status", "--porcelain"]);
+  if (localStatus) {
+    if (apply) {
+      throw new Error("Working tree has uncommitted changes; commit or stash them before running store --apply.");
+    }
+    warn(
+      "Working tree has uncommitted changes; only committed HEAD will be mirrored and --apply requires a clean worktree.",
+    );
+  }
+
+  const checked = checkReleaseNotes(rootDir);
+  const { enPath } = resolvePaths(rootDir);
   const enTop = parseChangelogEntries(readFileSync(enPath, "utf8"), "CHANGELOG.md")[0];
   const checkout = resolveCheckout(checkoutArgument);
-
-  const localStatus = git(DEFAULT_REPO_ROOT, ["status", "--porcelain"]);
-  if (localStatus) {
-    warn("Uncommitted changes in this repository are not mirrored; only HEAD content is copied.");
-  }
 
   const fork = forkRemote(checkout, remote);
   const headBranch = branchOverride ?? `ext/easydict-v${checked.version}`;
@@ -767,7 +773,7 @@ function commandStore(
 
   const target = path.join(checkout, EXTENSION_DIR);
   if (!apply) {
-    const listing = mirrorHeadIntoTarget(target, false);
+    const listing = mirrorHeadIntoTarget(target, false, rootDir);
     info(`\nStore branch: ${headBranch} (${hasBranch ? "update existing" : "create from origin/main"})`);
     info(`Remote:       ${fork.remote} (${fork.account})`);
     info(
@@ -797,7 +803,7 @@ function commandStore(
     execFileSync("git", ["-C", checkout, "checkout", "-b", headBranch, "origin/main"], { stdio: "inherit" });
   }
 
-  const listing = mirrorHeadIntoTarget(target, true);
+  const listing = mirrorHeadIntoTarget(target, true, rootDir);
   if (listing.length > 0) {
     ok(`Mirrored HEAD into ${target} (${summarizeMirror(listing)})`);
   } else {

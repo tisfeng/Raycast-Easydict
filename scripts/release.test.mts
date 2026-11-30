@@ -13,6 +13,7 @@ import {
   buildReleaseMeta,
   checkReleaseNotes,
   commandBackfill,
+  commandStore,
   compareVersions,
   composeStorePrBody,
   escapeTemplateLiteral,
@@ -490,5 +491,35 @@ describe("commandBackfill", () => {
     expect(readFileSync(path.join(localDir, "CHANGELOG_ZH.md"), "utf8")).toContain("## [v3.8.0] - 2026-12-05");
     expect(readFileSync(path.join(localDir, "docs", "指南🍎.md"), "utf8")).toBe("updated guide\n");
     expect(checkReleaseNotes(localDir)).toEqual({ version: "3.8.0", date: "2026-12-05" });
+  });
+});
+
+describe("commandStore", () => {
+  it("rejects uncommitted release-note changes on --apply so Store metadata always matches HEAD", () => {
+    const localDir = createTempRepo(
+      "# `Easydict` Changelog\n\n## [v3.7.0] - 2026-11-30\n\n- Old release.\n",
+      "# `Easydict` 更新日志\n\n## [v3.7.0] - 2026-11-30\n\n- 旧版本。\n",
+    );
+    generateReleaseNotes(localDir);
+    initGitRepo(localDir);
+    execFileSync("git", ["-C", localDir, "add", "."], { stdio: "ignore" });
+    execFileSync("git", ["-C", localDir, "commit", "--no-verify", "-m", "v3.7.0"], { stdio: "ignore" });
+
+    // Prepare v3.8.0 notes in the working tree without committing them
+    writeFileSync(
+      path.join(localDir, "CHANGELOG.md"),
+      "# `Easydict` Changelog\n\n## [v3.8.0] - {PR_MERGE_DATE}\n\n- New feature.\n",
+      "utf8",
+    );
+    writeFileSync(
+      path.join(localDir, "CHANGELOG_ZH.md"),
+      "# `Easydict` 更新日志\n\n## [v3.8.0] - {PR_MERGE_DATE}\n\n- 新功能。\n",
+      "utf8",
+    );
+    generateReleaseNotes(localDir);
+
+    expect(() => commandStore(undefined, undefined, undefined, undefined, true, localDir)).toThrow(
+      /uncommitted changes/,
+    );
   });
 });
