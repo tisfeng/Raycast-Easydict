@@ -33,7 +33,7 @@ jobs:
         run: npm ci
 
       - name: Validate release notes
-        run: node scripts/release.mts check --development
+        run: npm run release:check
 
       - name: Lint with Raycast
         run: npm run lint

@@ -1,0 +1,92 @@
+name: Publish GitHub Release
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version to publish (defaults to the top CHANGELOG entry)
+        required: false
+        type: string
+        default: ""
+      target_commitish:
+        description: Commit SHA or branch to tag (defaults to the current ref)
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.event.pull_request.head.ref, 'release/'))
+    name: Tag and Publish GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || inputs.target_commitish || github.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.22.2
+
+      - name: Resolve release metadata and target commit
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_TARGET: ${{ inputs.target_commitish }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            VERSION="${PR_HEAD_REF#release/}"
+            VERSION="${VERSION#v}"
+            node scripts/release.mts release-meta "$VERSION" \
+              --require-dated \
+              --body-file "${RUNNER_TEMP}/release-body.md" \
+              --github-output "$GITHUB_OUTPUT"
+
+            # Tag the merge commit when main stayed linear; if main advanced during Store review,
+            # tag the PR head so the GitHub Release matches the shipped Store snapshot.
+            git fetch --no-tags --depth=1 origin "refs/pull/${PR_NUMBER}/head"
+            if [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'FETCH_HEAD^{tree}')" ]; then
+              TARGET_SHA="$MERGE_SHA"
+            else
+              TARGET_SHA="$PR_HEAD_SHA"
+            fi
+          else
+            if [ -n "$INPUT_VERSION" ]; then
+              node scripts/release.mts release-meta "$INPUT_VERSION" \
+                --body-file "${RUNNER_TEMP}/release-body.md" \
+                --github-output "$GITHUB_OUTPUT"
+            else
+              node scripts/release.mts release-meta \
+                --body-file "${RUNNER_TEMP}/release-body.md" \
+                --github-output "$GITHUB_OUTPUT"
+            fi
+            TARGET_SHA="${INPUT_TARGET:-$(git rev-parse HEAD)}"
+          fi
+          echo "target_sha=${TARGET_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ steps.meta.outputs.target_sha }}
+          name: ${{ steps.meta.outputs.title }}
+          body_path: ${{ runner.temp }}/release-body.md
