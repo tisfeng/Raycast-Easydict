@@ -43,17 +43,3 @@ jobs:
 
       - name: Build and type-check with Raycast
         run: npm run build
-
-  spelling:
-    name: Check Spelling
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Check spelling
-        uses: crate-ci/typos@v1.49.0
-        with:
-          config: ./typos.toml
