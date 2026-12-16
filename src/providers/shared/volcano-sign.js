@@ -4,9 +4,6 @@ import crypto from "node:crypto";
 
 import { hasVolcanoAppKey, ProviderConfig } from "@/providers/shared/config";
 
-const accessKey = ProviderConfig.volcanoSecretId;
-const secretKey = ProviderConfig.volcanoSecretKey;
-
 /**
  * Generate Volcano Sign.
  *
@@ -18,6 +15,9 @@ export const genVolcanoSign = function (query, params) {
   if (!hasVolcanoAppKey()) {
     return undefined;
   }
+
+  const accessKey = ProviderConfig.volcanoSecretId;
+  const secretKey = ProviderConfig.volcanoSecretKey;
 
   const Query = {
     query: query,

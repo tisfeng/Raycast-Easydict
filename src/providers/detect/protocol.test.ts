@@ -1,4 +1,3 @@
-import { getPreferenceValues } from "@raycast/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LanguageDetectType } from "@/core/results/kinds";
@@ -13,10 +12,16 @@ import { FrancDetectProvider } from "./franc";
 import { createEnabledDetectors } from "./registry";
 import { VolcanoDetectProvider } from "./volcano";
 
+const preferences = vi.hoisted(() => ({
+  enableBaiduLanguageDetect: false,
+  enableVolcanoLanguageDetect: false,
+}));
+
 vi.mock("@raycast/api", () => ({
   environment: { extensionName: "easydict" },
-  getPreferenceValues: vi.fn(() => ({})),
+  getPreferenceValues: vi.fn(() => preferences),
 }));
+vi.mock("@/consts", () => ({ myPreferences: preferences }));
 vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
 vi.mock("@/shared/http", () => ({ timedFetch: vi.fn() }));
 vi.mock("@/providers/shared/bing-request", () => ({ requestBing: vi.fn() }));
@@ -54,10 +59,8 @@ it.each([
 ])(
   "uses enabled detectors in order with Baidu=$baidu, Volcano=$volcano and secret='$secret'",
   ({ baidu, volcano, secret, expected }) => {
-    vi.mocked(getPreferenceValues).mockReturnValue({
-      enableBaiduLanguageDetect: baidu,
-      enableVolcanoLanguageDetect: volcano,
-    });
+    preferences.enableBaiduLanguageDetect = baidu;
+    preferences.enableVolcanoLanguageDetect = volcano;
     ProviderConfig.volcanoSecretId = "id";
     ProviderConfig.volcanoSecretKey = secret;
 
