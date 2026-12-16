@@ -1,7 +1,17 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
 import type { Image } from "@raycast/api";
-import { Action, ActionPanel, Color, Detail, Icon, open, openCommandPreferences, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Detail,
+  Icon,
+  open,
+  openExtensionPreferences,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 
 import StrokeOrderPage from "@/components/pages/StrokeOrderPage";
@@ -16,6 +26,7 @@ import { getQueryTypeIcon } from "@/core/results/icons";
 import type { QueryType, QueryWordInfo } from "@/core/results/types";
 import { getStrokeOrderCharacters } from "@/core/stroke-order";
 import { webQueryServices } from "@/providers/web";
+import { showErrorToast } from "@/shared/errors";
 import { logError, logTrace } from "@/shared/logger";
 import { shortcuts } from "@/shared/shortcuts";
 
@@ -48,12 +59,14 @@ interface WebQueryItem {
 
 const queryWebItemTypes = webQueryServices.map((service) => service.type);
 
-function openInEudic(queryText: string) {
+async function openInEudic(queryText: string) {
   const url = `eudic://dict/${queryText}`;
-  open(url).catch((error) => {
+  try {
+    await open(url);
+  } catch (error) {
     logError("ActionPanel", `open in eudic error: ${error}`);
-    showFailureToast(String(error), { title: "Eudic is not installed." });
-  });
+    await showFailureToast(error, { title: "Failed to Open Eudic" });
+  }
 }
 
 function getWebQueryItem({
@@ -98,19 +111,15 @@ function ReleaseNotesAction({ title, onPush }: { title?: string; onPush?: () => 
 function PrimaryActions({
   displayItem,
   isInstalledEudic,
-  isShowingReleasePrompt,
   isFavorite,
   onToggleFavorite,
-  onHideReleasePrompt,
   onRequery,
   onRegenerate,
 }: {
   displayItem: ViewRow;
   isInstalledEudic: boolean;
-  isShowingReleasePrompt: boolean;
   isFavorite: boolean;
   onToggleFavorite: () => void;
-  onHideReleasePrompt: () => void;
   onRequery: () => void;
   onRegenerate?: () => void;
 }) {
@@ -134,8 +143,6 @@ function PrimaryActions({
 
   return (
     <ActionPanel.Section>
-      {isShowingReleasePrompt && <ReleaseNotesAction title="✨ New Version Released" onPush={onHideReleasePrompt} />}
-
       {showEudic && <Action icon={Icon.MagnifyingGlass} title="Open in Eudic App" onAction={() => openInEudic(word)} />}
 
       <Action.CopyToClipboard
@@ -223,14 +230,16 @@ function AudioActions({
         shortcut={shortcuts.readQueryText}
         onAction={() => {
           logTrace("ActionPanel", `start read sound: ${queryWordInfo.word}`);
-          playQueryWordAudio(queryWordInfo);
+          void Promise.resolve(playQueryWordAudio(queryWordInfo)).catch(showErrorToast);
         }}
       />
       <Action
         title="Read Result Text"
         icon={Icon.Play}
         shortcut={shortcuts.readResultText}
-        onAction={() => playTTS(copyText, textLanguage)}
+        onAction={() => {
+          void Promise.resolve(playTTS(copyText, textLanguage)).catch(showErrorToast);
+        }}
       />
     </ActionPanel.Section>
   );
@@ -268,16 +277,25 @@ function TargetLanguageSection({
   );
 }
 
-function SettingsActions({ isShowingReleasePrompt }: { isShowingReleasePrompt: boolean }) {
+function SettingsActions({
+  isShowingReleasePrompt,
+  onHideReleasePrompt,
+}: {
+  isShowingReleasePrompt: boolean;
+  onHideReleasePrompt: () => void;
+}) {
   return (
     <ActionPanel.Section>
-      {!isShowingReleasePrompt && <ReleaseNotesAction />}
+      <ReleaseNotesAction
+        title={isShowingReleasePrompt ? "✨ New Version Released" : undefined}
+        onPush={isShowingReleasePrompt ? onHideReleasePrompt : undefined}
+      />
       <Action.OpenInBrowser
         icon={Icon.Document}
         title={`Version: ${EASYDICT_VERSION}`}
         url={getReleaseTagUrl(EASYDICT_VERSION)}
       />
-      <Action icon={Icon.Gear} title="Preferences" onAction={openCommandPreferences} />
+      <Action icon={Icon.Gear} title="Preferences" onAction={openExtensionPreferences} />
       <Action.OpenInBrowser icon={Icon.QuestionMark} title="Feedback" url={FEEDBACK_URL} />
       {hasEnabledQueryCache() && (
         <Action
@@ -315,10 +333,8 @@ export function ListActionPanel(props: ActionListPanelProps) {
       <PrimaryActions
         displayItem={displayItem}
         isInstalledEudic={isInstalledEudic}
-        isShowingReleasePrompt={isShowingReleasePrompt}
         isFavorite={isFavorite}
         onToggleFavorite={onToggleFavorite}
-        onHideReleasePrompt={onHideReleasePrompt}
         onRequery={onRequery}
         onRegenerate={onRegenerate}
       />
@@ -329,7 +345,7 @@ export function ListActionPanel(props: ActionListPanelProps) {
         textLanguage={displayItem.textLanguage ?? toLanguage}
       />
       <TargetLanguageSection fromLanguage={fromLanguage} toLanguage={toLanguage} onLanguageUpdate={onLanguageUpdate} />
-      <SettingsActions isShowingReleasePrompt={isShowingReleasePrompt} />
+      <SettingsActions isShowingReleasePrompt={isShowingReleasePrompt} onHideReleasePrompt={onHideReleasePrompt} />
     </ActionPanel>
   );
 }
