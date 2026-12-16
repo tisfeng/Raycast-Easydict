@@ -1,8 +1,7 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
 import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 
 import {
   getAvailableWindowsLanguages,
@@ -33,31 +32,28 @@ function WindowsOnlyNotice() {
 }
 
 function WindowsLanguageList() {
-  const [languages, setLanguages] = useState<WindowsRecognizerLanguage[]>([]);
-  const [selected, setSelected] = useState("auto");
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string>();
+  const { data, error, isLoading, mutate } = usePromise(
+    async () => {
+      const [available, saved] = await Promise.all([getAvailableWindowsLanguages(), getWindowsRecognitionLanguage()]);
+      return { languages: available, selected: saved };
+    },
+    [],
+    { failureToastOptions: { title: "Could not load Windows OCR languages" } },
+  );
 
-  useEffect(() => {
-    Promise.all([getAvailableWindowsLanguages(), getWindowsRecognitionLanguage()])
-      .then(([available, saved]) => {
-        setLanguages(available);
-        setSelected(saved);
-      })
-      .catch((error: unknown) => {
-        setLoadError(error instanceof Error ? error.message : "Windows OCR languages could not be loaded.");
-        return showFailureToast(error, { title: "Could not load Windows OCR languages" });
-      })
-      .finally(() => setIsLoading(false));
-  }, []);
+  const languages = data?.languages ?? [];
+  const selected = data?.selected ?? "auto";
 
   const select = async (language: WindowsRecognizerLanguage) => {
     try {
       await setWindowsRecognitionLanguage(language.tag);
-      setSelected(language.tag);
+      await mutate(Promise.resolve({ languages, selected: language.tag }), {
+        optimisticUpdate: (current) => ({ languages: current?.languages ?? [], selected: language.tag }),
+        shouldRevalidateAfter: false,
+      });
       await showToast(Toast.Style.Success, `Recognition language set to ${language.displayName}`);
-    } catch (error) {
-      await showFailureToast(error, { title: "Could not save recognition language" });
+    } catch (saveError) {
+      await showFailureToast(saveError, { title: "Could not save recognition language" });
     }
   };
 
@@ -67,8 +63,12 @@ function WindowsLanguageList() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search installed OCR languages">
-      {loadError ? (
-        <List.EmptyView icon={Icon.Warning} title="Windows OCR Languages Unavailable" description={loadError} />
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Windows OCR Languages Unavailable"
+          description={error.message || "Windows OCR languages could not be loaded."}
+        />
       ) : !isLoading && languages.length === 0 ? (
         <List.EmptyView
           icon={Icon.Warning}
