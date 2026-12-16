@@ -14,7 +14,6 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 
-import StrokeOrderPage from "@/components/pages/StrokeOrderPage";
 import { EASYDICT_VERSION, FEEDBACK_URL, getReleaseTagUrl, myPreferences } from "@/consts";
 import { playQueryWordAudio, playTTS } from "@/core/audio";
 import { renderStandaloneRow } from "@/core/content/render";
@@ -24,7 +23,7 @@ import type { LanguageItem } from "@/core/language/types";
 import { clearQueryCache, hasEnabledQueryCache } from "@/core/query/cache";
 import { getQueryTypeIcon } from "@/core/results/icons";
 import type { QueryType, QueryWordInfo } from "@/core/results/types";
-import { getStrokeOrderCharacters } from "@/core/stroke-order";
+import { getStrokeOrderCharacters, StrokeOrderPage } from "@/features/stroke-order";
 import { webQueryServices } from "@/providers/web";
 import { showErrorToast } from "@/shared/errors";
 import { logError, logTrace } from "@/shared/logger";

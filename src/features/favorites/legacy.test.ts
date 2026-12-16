@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { renderStandaloneRow } from "@/core/content/render";
-import { getStrokeOrderCharacters } from "@/core/stroke-order/characters";
+import { getStrokeOrderCharacters } from "@/features/stroke-order/characters";
 
 import { decodeFavoriteSnapshot, decodeLegacyFavorites } from "./decode";
 import { favoriteMarkdown, getFavoriteView, resolveFavoriteTranslations } from "./view";

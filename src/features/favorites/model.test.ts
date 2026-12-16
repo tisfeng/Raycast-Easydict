@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ComposedService } from "@/core/content/compose";
 import { DictionaryType, TranslationType } from "@/core/results/kinds";
-import { getStrokeOrderCharacters } from "@/core/stroke-order/characters";
+import { getStrokeOrderCharacters } from "@/features/stroke-order/characters";
 
 import { decodeFavoriteSnapshot } from "./decode";
 import { buildFavoriteWord, favoriteKeyOf } from "./model";

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TranslationType } from "@/core/results/kinds";
+import type * as strokeOrder from "@/features/stroke-order";
 import type * as errorsModule from "@/shared/errors";
 
 import { decodeFavoriteSnapshot, decodeLegacyFavorites } from "./decode";
@@ -28,8 +29,11 @@ vi.mock("@/shared/errors", async (importOriginal) => ({
   ...(await importOriginal<typeof errorsModule>()),
   showErrorToast: runtime.errorToast,
 }));
-vi.mock("@/components/pages/StrokeOrderPage", () => ({
-  default: ({ characters }: { characters: string[] }) => <div data-testid="stroke-order">{characters.join("")}</div>,
+vi.mock("@/features/stroke-order", async (importOriginal) => ({
+  ...(await importOriginal<typeof strokeOrder>()),
+  StrokeOrderPage: ({ characters }: { characters: string[] }) => (
+    <div data-testid="stroke-order">{characters.join("")}</div>
+  ),
 }));
 vi.mock("@raycast/utils", () => ({ showFailureToast: runtime.failure }));
 vi.mock("./useFavoriteWords", () => ({

@@ -124,7 +124,8 @@ vi.mock("@/core/results/icons", () => ({
   getQueryTypeIcon: vi.fn(() => "icon"),
 }));
 
-vi.mock("@/core/stroke-order", () => ({
+vi.mock("@/features/stroke-order", () => ({
+  StrokeOrderPage: () => null,
   getStrokeOrderCharacters: vi.fn(() => []),
 }));
 

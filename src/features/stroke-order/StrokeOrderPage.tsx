@@ -5,12 +5,12 @@ import { usePromise } from "@raycast/utils";
 import { useRef } from "react";
 
 import {
-  createStrokeOrderDiagram,
   loadStrokeOrderEntries,
   strokeOrderDataSourceTitle,
   strokeOrderDataSourceUrl,
   type StrokeOrderEntry,
-} from "@/core/stroke-order";
+} from "./data";
+import { createStrokeOrderDiagram } from "./svg";
 
 interface StrokeOrderPageProps {
   characters: string[];

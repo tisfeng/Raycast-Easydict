@@ -14,11 +14,10 @@ import {
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 
-import StrokeOrderPage from "@/components/pages/StrokeOrderPage";
 import { myPreferences } from "@/consts";
 import { playQueryWordAudio, playTTS } from "@/core/audio";
 import { getLangCode, lookupLanguageItem } from "@/core/language/utils";
-import { getStrokeOrderCharacters } from "@/core/stroke-order";
+import { getStrokeOrderCharacters, StrokeOrderPage } from "@/features/stroke-order";
 import { showErrorToast } from "@/shared/errors";
 import { logError } from "@/shared/logger";
 import { shortcuts } from "@/shared/shortcuts";
