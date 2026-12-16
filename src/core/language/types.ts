@@ -1,10 +1,8 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
-import type { languageCatalog } from "./catalog";
+import type { LanguageCode, SourceLanguage } from "./codes";
 
-/** Internal codes retain their existing persisted values. Provider codes are mapped separately. */
-export type SourceLanguage = keyof typeof languageCatalog;
-export type LanguageCode = Exclude<SourceLanguage, "auto">;
+export type { LanguageCode, SourceLanguage };
 
 export interface ProviderLanguageCodes {
   googleLangCode?: string;

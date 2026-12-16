@@ -1,9 +1,9 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
 import { languageCatalog } from "./catalog";
+import { isLanguageCode, isSourceLanguage } from "./codes";
 import { languageItemList } from "./consts";
 import type {
-  LanguageCode,
   LanguageDefinition,
   LanguageItem,
   ProviderLanguageCodes,
@@ -11,18 +11,12 @@ import type {
   WiktionaryLanguage,
 } from "./types";
 
+export { isLanguageCode, isSourceLanguage };
+
 export const maxLineLengthOfChineseTextDisplay = 45;
 export const maxLineLengthOfEnglishTextDisplay = 90;
 
 const catalog: Record<SourceLanguage, LanguageDefinition> = languageCatalog;
-
-export function isSourceLanguage(value: unknown): value is SourceLanguage {
-  return typeof value === "string" && Object.hasOwn(catalog, value);
-}
-
-export function isLanguageCode(value: unknown): value is LanguageCode {
-  return value !== "auto" && isSourceLanguage(value);
-}
 
 /** Normalize manifest aliases while preserving existing query and storage codes. */
 export function parseSourceLanguage(value: unknown): SourceLanguage | undefined {

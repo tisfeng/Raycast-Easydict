@@ -2,8 +2,7 @@
 
 import { Cache } from "@raycast/api";
 
-import type { LanguageCode } from "@/core/language/types";
-import { isLanguageCode } from "@/core/language/utils";
+import { isLanguageCode, type LanguageCode } from "@/core/language/codes";
 import { isRecord } from "@/shared/decode";
 import { logWarn } from "@/shared/logger";
 

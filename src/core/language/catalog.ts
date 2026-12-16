@@ -1,8 +1,6 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
-/* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
-
-import type { LanguageDefinition } from "./types";
+import type { LanguageDefinition, SourceLanguage } from "./types";
 
 export const languageCatalog = {
   auto: {
@@ -812,4 +810,4 @@ export const languageCatalog = {
       baiduLangCode: "heb",
     },
   },
-} as const satisfies Record<string, LanguageDefinition>;
+} as const satisfies Record<SourceLanguage, LanguageDefinition>;
