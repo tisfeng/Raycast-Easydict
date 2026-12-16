@@ -2,19 +2,9 @@
 
 import { decodeProviderContent } from "@/core/content/decode";
 import type { PrimarySupplement } from "@/core/content/types";
-import { decodeIcon } from "@/core/results/decode";
-import {
-  array,
-  boolean,
-  decodeQueryWordInfo,
-  invalid,
-  member,
-  optional,
-  record,
-  strings,
-  text,
-} from "@/core/results/decodeFields";
+import { decodeIcon, decodeQueryWordInfo } from "@/core/results/decode";
 import { DictionaryType, TranslationType } from "@/core/results/kinds";
+import { array, boolean, finiteNumber, member, optional, record, strings, text } from "@/shared/decode";
 
 import { convertLegacyFavorite, type LegacySavedContent, type LegacySavedRow } from "./legacy";
 import { decodeDisplaySections } from "./legacyDisplay";
@@ -48,11 +38,6 @@ export function decodeLegacyFavorites(value: unknown): FavoriteWord[] {
     },
     "favorites",
   );
-}
-
-function finiteNumber(value: unknown, path: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) throw invalid(path);
-  return value;
 }
 
 function decodeService(value: unknown, path: string): SavedService {

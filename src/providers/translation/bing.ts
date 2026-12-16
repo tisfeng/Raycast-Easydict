@@ -6,9 +6,9 @@ import { TranslationType } from "@/core/results/kinds";
 import type { QueryInput, RequestOptions } from "@/core/results/types";
 import { getBingHost, requestBingConfig } from "@/providers/shared/bing-config";
 import { requestBing } from "@/providers/shared/bing-request";
+import { isRecord } from "@/shared/decode";
 import { RequestError } from "@/shared/errors";
 import { logWarn } from "@/shared/logger";
-import { isRecord } from "@/shared/validation";
 
 import { BaseNonStreamingTranslateProvider } from "./base";
 

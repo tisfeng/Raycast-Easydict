@@ -10,8 +10,8 @@ import type { DetectionDecision } from "@/core/detect/types";
 import { parseSourceLanguage } from "@/core/language/utils";
 import { DictionaryType, LanguageDetectType, TranslationType } from "@/core/results/kinds";
 import type { ProviderResult, QueryInput, RuntimeServiceConfig } from "@/core/results/types";
+import { isRecord } from "@/shared/decode";
 import { logWarn } from "@/shared/logger";
-import { isRecord } from "@/shared/validation";
 
 const CACHE_FORMAT_VERSION = 1;
 const RESULT_FORMAT_VERSION = 2;

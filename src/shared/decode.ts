@@ -1,18 +1,8 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
-import type { QueryWordInfo } from "./types";
-
-export function decodeQueryWordInfo(value: unknown, path = "queryWordInfo"): QueryWordInfo {
-  const source = record(value, path);
-  return {
-    word: text(source.word, `${path}.word`),
-    fromLanguage: text(source.fromLanguage, `${path}.fromLanguage`),
-    toLanguage: text(source.toLanguage, `${path}.toLanguage`),
-    isWord: optional(source.isWord, boolean, `${path}.isWord`),
-    phonetic: optional(source.phonetic, text, `${path}.phonetic`),
-    examTypes: optional(source.examTypes, strings, `${path}.examTypes`),
-    speechUrl: optional(source.speechUrl, text, `${path}.speechUrl`),
-  };
+/** Narrow unknown values to plain objects; arrays and null are not records. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function invalid(path: string): Error {
@@ -20,12 +10,17 @@ export function invalid(path: string): Error {
 }
 
 export function record(value: unknown, path: string): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw invalid(path);
-  return value as Record<string, unknown>;
+  if (!isRecord(value)) throw invalid(path);
+  return value;
 }
 
 export function text(value: unknown, path: string): string {
   if (typeof value !== "string") throw invalid(path);
+  return value;
+}
+
+export function finiteNumber(value: unknown, path: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw invalid(path);
   return value;
 }
 
@@ -51,4 +46,27 @@ export function optional<T>(value: unknown, decode: (value: unknown, path: strin
 export function array<T>(value: unknown, decode: (value: unknown, path: string) => T, path: string): T[] {
   if (!Array.isArray(value)) throw invalid(path);
   return Array.from(value, (entry, index) => decode(entry, `${path}[${index}]`));
+}
+
+/** Tolerant decoders for noisy third-party and LLM payloads where invalid optional fields degrade cleanly. */
+export function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return isRecord(value) ? value : undefined;
+}
+
+export function asString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+export function asTrimmedString(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? undefined : trimmed;
+}
+
+export function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+export function asStrings(value: unknown): string[] {
+  return asArray(value).filter((item): item is string => typeof item === "string");
 }

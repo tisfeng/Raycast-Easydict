@@ -1,9 +1,35 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
-import type { DetectionObservation } from "@/core/detect/types";
+import type { DetectionObservation, DetectOptions, LanguageDetector } from "@/core/detect/types";
 import type { LanguageDetectType } from "@/core/results/kinds";
+import { isRecord } from "@/shared/decode";
 import { CancelledError, handleRequestError } from "@/shared/errors";
 import { createTimer } from "@/shared/logger";
+
+export type { DetectOptions } from "@/core/detect/types";
+
+/** Decode only the fields consumed by detection protocols. BaseDetectProvider normalizes failures. */
+export function detectionObject(
+  value: unknown,
+  message = "Invalid language detection response: expected an object.",
+): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error(message);
+  return value;
+}
+
+export function detectionString(
+  value: unknown,
+  message = "Invalid language detection response: expected a string.",
+): string {
+  if (typeof value !== "string") throw new Error(message);
+  return value;
+}
+
+export function detectionNumber(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value))
+    throw new Error("Invalid language detection response: expected a finite number.");
+  return value;
+}
 
 /**
  * Abstract base for language detection providers.
@@ -12,11 +38,7 @@ import { createTimer } from "@/shared/logger";
  * - `detect()` is the public entry point — handles cancellation and error normalization
  * - `doDetect()` is implemented by each subclass with the actual detection logic
  */
-export interface DetectOptions {
-  signal?: AbortSignal;
-}
-
-export abstract class BaseDetectProvider {
+export abstract class BaseDetectProvider implements LanguageDetector {
   abstract type: LanguageDetectType;
 
   /** Indicates if this is a local offline detector (like Franc) vs a network API */

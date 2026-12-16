@@ -6,8 +6,7 @@ import { getLanguageFromProviderCode, isLanguageCode } from "@/core/language/uti
 import { LanguageDetectType } from "@/core/results/kinds";
 import { requestBing } from "@/providers/shared/bing-request";
 
-import { BaseDetectProvider, type DetectOptions } from "./base";
-import { detectionObject, detectionString } from "./response";
+import { BaseDetectProvider, detectionObject, detectionString, type DetectOptions } from "./base";
 
 export class BingDetectProvider extends BaseDetectProvider {
   type = LanguageDetectType.Bing;

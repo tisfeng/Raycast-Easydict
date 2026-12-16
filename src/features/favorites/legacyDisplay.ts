@@ -1,18 +1,9 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
-import { decodeIcon } from "@/core/results/decode";
-import {
-  boolean,
-  decodeQueryWordInfo,
-  invalid,
-  member,
-  optional,
-  record,
-  strings,
-  text,
-} from "@/core/results/decodeFields";
+import { decodeIcon, decodeQueryWordInfo } from "@/core/results/decode";
 import { DictionaryType, TranslationType } from "@/core/results/kinds";
 import type { ProviderIconConfig, QueryWordInfo } from "@/core/results/types";
+import { boolean, invalid, member, optional, record, strings, text } from "@/shared/decode";
 
 enum AIDictionaryListItemType {
   Translation = "Translation",

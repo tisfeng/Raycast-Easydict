@@ -1,16 +1,7 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
-import {
-  array,
-  boolean,
-  decodeQueryWordInfo,
-  invalid,
-  member,
-  optional,
-  record,
-  strings,
-  text,
-} from "@/core/results/decodeFields";
+import { decodeQueryWordInfo } from "@/core/results/decode";
+import { array, boolean, invalid, member, optional, record, strings, text } from "@/shared/decode";
 
 import type { ContentDefinition, ContentEquivalent, ContentExample, DictionarySection, ProviderContent } from "./types";
 

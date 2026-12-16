@@ -5,9 +5,9 @@ import { createHash } from "node:crypto";
 import { Cache } from "@raycast/api";
 import { FetchError } from "ofetch";
 
+import { isRecord } from "@/shared/decode";
 import { timedFetch } from "@/shared/http";
 import { logSummary, logTrace, logWarn } from "@/shared/logger";
-import { isRecord } from "@/shared/validation";
 
 const modelCache = new Cache({ namespace: "ai-provider-models" });
 const LOG_LABEL = "AI Models";

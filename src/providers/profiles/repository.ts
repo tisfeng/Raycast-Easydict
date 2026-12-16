@@ -2,9 +2,9 @@
 
 import { LocalStorage } from "@raycast/api";
 
-import { PROVIDER_ICON_NAMES, type ProviderIconConfig } from "@/core/results/types";
+import { isProviderIconConfig } from "@/core/results/decode";
+import { isRecord } from "@/shared/decode";
 import { createTimer } from "@/shared/logger";
-import { isRecord } from "@/shared/validation";
 
 import {
   type AIProviderProfile,
@@ -217,22 +217,6 @@ function isAIProviderProfile(value: unknown): value is AIProviderProfile {
     isTokenLimitMode(value.tokenLimitMode) &&
     isJSONOutputMode(value.jsonOutputMode)
   );
-}
-
-function isProviderIconConfig(value: unknown): value is ProviderIconConfig {
-  if (!isRecord(value) || typeof value.kind !== "string") return false;
-  switch (value.kind) {
-    case "preset":
-      return typeof value.name === "string" && PROVIDER_ICON_NAMES.some((name) => name === value.name);
-    case "remote":
-      return typeof value.url === "string";
-    case "favicon":
-      return value.website === undefined || typeof value.website === "string";
-    case "initials":
-      return true;
-    default:
-      return false;
-  }
 }
 
 function isTokenLimitMode(value: unknown): value is TokenLimitMode {

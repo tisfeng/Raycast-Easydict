@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { environment, LocalStorage } from "@raycast/api";
 
 import type { QueryInput } from "@/core/results/types";
+import { isRecord } from "@/shared/decode";
 import { normalizeError } from "@/shared/errors";
-import { isRecord } from "@/shared/validation";
 
 import { decodeFavoriteSnapshot, decodeLegacyFavorites } from "./decode";
 import { favoriteKeyOf, type FavoriteWord } from "./model";

@@ -2,7 +2,7 @@
 
 import type { LanguageCode } from "@/core/language/types";
 import { isLanguageCode } from "@/core/language/utils";
-import { isRecord } from "@/shared/validation";
+import { isRecord } from "@/shared/decode";
 
 export interface SearchLaunchInput {
   text: string;

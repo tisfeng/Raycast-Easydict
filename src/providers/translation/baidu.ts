@@ -6,13 +6,12 @@ import { TranslationType } from "@/core/results/kinds";
 import type { QueryInput, RequestOptions } from "@/core/results/types";
 import { ProviderConfig } from "@/providers/shared/config";
 import { md5 } from "@/shared/crypto";
+import { isRecord } from "@/shared/decode";
 import { RequestError } from "@/shared/errors";
 import { timedFetch } from "@/shared/http";
 import { logError, logWarn } from "@/shared/logger";
-import { isRecord } from "@/shared/validation";
 
-import { BaseNonStreamingTranslateProvider } from "./base";
-import { invalidResponse } from "./response";
+import { BaseNonStreamingTranslateProvider, invalidResponse } from "./base";
 
 /**
  * Baidu translate. Cost time: ~0.4s

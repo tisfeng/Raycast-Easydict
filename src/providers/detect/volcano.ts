@@ -7,8 +7,7 @@ import { genVolcanoSign } from "@/providers/shared/volcano-sign";
 import { RequestError } from "@/shared/errors";
 import { timedFetch } from "@/shared/http";
 
-import { BaseDetectProvider, type DetectOptions } from "./base";
-import { detectionNumber, detectionObject, detectionString } from "./response";
+import { BaseDetectProvider, detectionNumber, detectionObject, detectionString, type DetectOptions } from "./base";
 
 export class VolcanoDetectProvider extends BaseDetectProvider {
   type = LanguageDetectType.Volcano;

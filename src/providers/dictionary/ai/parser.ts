@@ -1,5 +1,6 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
+import { asTrimmedString, isRecord } from "@/shared/decode";
 import { logError } from "@/shared/logger";
 
 import type {
@@ -98,30 +99,29 @@ function parseNonEmptyStringArray(value: unknown, path: string): string[] {
   return strings;
 }
 
-function requireObject(value: unknown, path: string): object {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+function requireObject(value: unknown, path: string): Record<string, unknown> {
+  if (!isRecord(value)) {
     throw new Error(`AI dictionary response field "${path}" must be an object`);
   }
   return value;
 }
 
-function read(value: object, key: string): unknown {
+function read(value: Record<string, unknown>, key: string): unknown {
   return Reflect.get(value, key);
 }
 
 function requireString(value: unknown, path: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) {
+  const trimmed = asTrimmedString(value);
+  if (trimmed === undefined) {
     throw new Error(`AI dictionary response field "${path}" must be a non-empty string`);
   }
-  return value.trim();
+  return trimmed;
 }
 
 // Optional fields degrade to `undefined` when absent, empty, or the wrong type,
 // so a stray non-string on an optional field never fails the whole entry.
 function optionalString(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? undefined : trimmed;
+  return asTrimmedString(value);
 }
 
 function formatResponseSample(value: unknown): string {

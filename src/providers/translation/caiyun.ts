@@ -5,12 +5,11 @@ import { getLangCode } from "@/core/language/utils";
 import { TranslationType } from "@/core/results/kinds";
 import type { QueryInput, RequestOptions } from "@/core/results/types";
 import { ProviderConfig } from "@/providers/shared/config";
+import { isRecord } from "@/shared/decode";
 import { timedFetch } from "@/shared/http";
 import { logTrace } from "@/shared/logger";
-import { isRecord } from "@/shared/validation";
 
-import { BaseNonStreamingTranslateProvider } from "./base";
-import { invalidResponse } from "./response";
+import { BaseNonStreamingTranslateProvider, invalidResponse } from "./base";
 
 /**
  * Caiyun translate API. Cost time: 0.2s

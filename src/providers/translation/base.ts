@@ -2,11 +2,21 @@
 
 import type { TranslationContent } from "@/core/content/types";
 import type { TranslationType } from "@/core/results/kinds";
-import type { QueryInput, RequestOptions, StreamChunk, TranslationResult } from "@/core/results/types";
-import { CancelledError, handleRequestError } from "@/shared/errors";
+import type {
+  QueryInput,
+  RequestOptions,
+  StreamChunk,
+  TranslationProvider,
+  TranslationResult,
+} from "@/core/results/types";
+import { CancelledError, handleRequestError, RequestError } from "@/shared/errors";
 import { createTimer } from "@/shared/logger";
 
 type TranslationGenerator = AsyncGenerator<StreamChunk, TranslationContent, unknown>;
+
+export function invalidResponse(type: TranslationType): RequestError {
+  return new RequestError(type, "Invalid translation response", "INVALID_RESPONSE");
+}
 
 /**
  * Abstract base for translation providers.
@@ -16,7 +26,7 @@ type TranslationGenerator = AsyncGenerator<StreamChunk, TranslationContent, unkn
  * - Protocol-specific subclasses adapt Promise and streaming implementations.
  * - Provider implementations only implement their correctly typed `doTranslate()` method.
  */
-export abstract class BaseTranslateProvider {
+export abstract class BaseTranslateProvider implements TranslationProvider {
   abstract type: TranslationType;
 
   protected get logLabel(): string {
