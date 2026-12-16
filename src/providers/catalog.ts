@@ -2,7 +2,10 @@
 
 import { DictionaryType, TranslationType } from "@/core/results/kinds";
 import type { BuiltinEnabledOverrides } from "@/providers/profiles/types";
-import type { BooleanPreferenceKey } from "@/types/preferences";
+
+type BooleanPreferenceKey = {
+  [Key in keyof Preferences]-?: Preferences[Key] extends boolean ? Key : never;
+}[keyof Preferences];
 
 type BuiltinProviderCategory = "dictionary" | "translation";
 
