@@ -1,13 +1,11 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
-import { showToast, Toast } from "@raycast/api";
 import type { Voice } from "native-say";
 import { getVoices, killRunningSay, say } from "native-say";
 
 import { languageItemList } from "@/core/language/consts";
 import type { LanguageItem } from "@/core/language/types";
 import { getLangCode } from "@/core/language/utils";
-import { showErrorToast } from "@/shared/errors";
 import { logError, logTrace, logWarn } from "@/shared/logger";
 
 let cachedVoices: Voice[] | null = null;
@@ -72,12 +70,7 @@ export async function playTTS(text: string, youdaoLanguageId: string, options?: 
 
   if (process.platform !== "darwin" && process.platform !== "win32") {
     logWarn("AudioTTS", `unsupported platform for TTS: ${process.platform}`);
-    showToast({
-      style: Toast.Style.Failure,
-      title: "Audio Error",
-      message: `TTS is not supported on ${process.platform}`,
-    });
-    return;
+    throw new Error(`TTS is not supported on ${process.platform}`);
   }
 
   if (!youdaoLanguageId || !output) {
@@ -86,14 +79,8 @@ export async function playTTS(text: string, youdaoLanguageId: string, options?: 
 
   const languageItem = languageItemList.find((item) => item.youdaoLangCode === youdaoLanguageId);
   if (!languageItem) {
-    showToast({
-      style: Toast.Style.Failure,
-      title: "Language not supported",
-      message: `Language ${youdaoLanguageId} is not supported`,
-    });
-
     logWarn("AudioTTS", `language not supported: ${youdaoLanguageId}`);
-    return;
+    throw new Error(`Language ${youdaoLanguageId} is not supported`);
   }
 
   const cleanText = output.replace(/"/g, " ");
@@ -134,8 +121,8 @@ export async function playTTS(text: string, youdaoLanguageId: string, options?: 
       return;
     }
 
-    showErrorToast(error);
     logError("AudioTTS", `say command failed: ${error}`);
+    throw error;
   } finally {
     signal?.removeEventListener("abort", onAbort);
   }

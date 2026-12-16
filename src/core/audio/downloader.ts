@@ -1,9 +1,9 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
 import { randomUUID } from "node:crypto";
+import { access, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
 
-import fs from "fs";
-import path from "path";
 import { x } from "tinyexec";
 
 import { EASYDICT_TMP_DIR } from "@/consts";
@@ -14,19 +14,25 @@ import { logError, logTrace } from "@/shared/logger";
 
 const audioDirPath = path.join(EASYDICT_TMP_DIR, "audio");
 
-function getAudioBasePath(url: string): string {
-  if (!fs.existsSync(audioDirPath)) {
-    fs.mkdirSync(audioDirPath, { recursive: true });
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    await access(filePath);
+    return true;
+  } catch {
+    return false;
   }
+}
+
+async function getAudioBasePath(url: string): Promise<string> {
+  await mkdir(audioDirPath, { recursive: true });
   const hash = md5(url);
   return path.join(audioDirPath, hash);
 }
 
-function getCachedAudioPath(url: string): string | undefined {
-  const basePath = getAudioBasePath(url);
+async function getCachedAudioPath(basePath: string): Promise<string | undefined> {
   for (const ext of [".mp3", ".m4a", ".wav"]) {
     const fullPath = basePath + ext;
-    if (fs.existsSync(fullPath)) return fullPath;
+    if (await fileExists(fullPath)) return fullPath;
   }
   return undefined;
 }
@@ -85,7 +91,7 @@ function isWav(buffer: Buffer): boolean {
 async function saveAudioBuffer(basePath: string, buffer: Buffer, signal?: AbortSignal): Promise<string | undefined> {
   if (isWav(buffer)) {
     const wavPath = process.platform === "darwin" ? `${basePath}.${randomUUID()}.wav` : basePath + ".wav";
-    fs.writeFileSync(wavPath, buffer);
+    await writeFile(wavPath, buffer);
 
     if (process.platform === "darwin") {
       const temporaryM4aPath = `${basePath}.${randomUUID()}.m4a`;
@@ -93,24 +99,24 @@ async function saveAudioBuffer(basePath: string, buffer: Buffer, signal?: AbortS
         const convertedPath = await convertWavToM4a(wavPath, temporaryM4aPath, signal);
         if (convertedPath) {
           const m4aPath = basePath + ".m4a";
-          fs.renameSync(convertedPath, m4aPath);
+          await rename(convertedPath, m4aPath);
           return m4aPath;
         }
         if (signal?.aborted) return undefined;
 
         const fallbackWavPath = basePath + ".wav";
-        fs.renameSync(wavPath, fallbackWavPath);
+        await rename(wavPath, fallbackWavPath);
         return fallbackWavPath;
       } finally {
-        fs.rmSync(wavPath, { force: true });
-        fs.rmSync(temporaryM4aPath, { force: true });
+        await rm(wavPath, { force: true });
+        await rm(temporaryM4aPath, { force: true });
       }
     }
     return wavPath;
   }
 
   const mp3Path = basePath + ".mp3";
-  fs.writeFileSync(mp3Path, buffer);
+  await writeFile(mp3Path, buffer);
   return mp3Path;
 }
 
@@ -124,14 +130,14 @@ export async function downloadAudio(
   options?: { forceDownload?: boolean; signal?: AbortSignal },
 ): Promise<string | undefined> {
   const { forceDownload = false, signal } = options || {};
-  const cachedPath = getCachedAudioPath(url);
+  const basePath = await getAudioBasePath(url);
+  const cachedPath = await getCachedAudioPath(basePath);
   if (cachedPath && !forceDownload) {
     logTrace("AudioDownloader", `cached: ${cachedPath}`);
     return cachedPath;
   }
 
   logTrace("AudioDownloader", `downloading: ${url}`);
-  const basePath = getAudioBasePath(url);
 
   try {
     const blob = await timedFetch(url, { responseType: "blob", signal });

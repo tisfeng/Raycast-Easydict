@@ -1,5 +1,6 @@
+import { access } from "node:fs/promises";
+
 import { runPowerShellScript } from "@raycast/utils";
-import fs from "fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { playWordAudio } from "./player";
@@ -9,10 +10,8 @@ vi.mock("@raycast/utils", () => ({
   runPowerShellScript: vi.fn(),
 }));
 
-vi.mock("fs", () => ({
-  default: {
-    existsSync: vi.fn(),
-  },
+vi.mock("node:fs/promises", () => ({
+  access: vi.fn(),
 }));
 
 vi.mock("tinyexec", () => ({
@@ -32,7 +31,7 @@ vi.mock("./tts", () => ({
 const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform");
 
 beforeEach(() => {
-  vi.mocked(fs.existsSync).mockReset().mockReturnValue(true);
+  vi.mocked(access).mockReset().mockResolvedValue(undefined);
   vi.mocked(runPowerShellScript).mockReset().mockResolvedValue("");
   vi.mocked(playTTS).mockReset();
   Object.defineProperty(process, "platform", { value: "win32" });
@@ -57,5 +56,14 @@ describe("playWordAudio", () => {
     expect(Buffer.from(encodedCommand ?? "", "base64").toString("utf8")).toBe(`play "${audioPath}" wait`);
     expect(script).not.toContain(audioPath);
     expect(playTTS).not.toHaveBeenCalled();
+  });
+
+  it("falls back to TTS when the audio file is inaccessible", async () => {
+    vi.mocked(access).mockRejectedValueOnce(new Error("ENOENT"));
+
+    await playWordAudio("test", "en", { audioPath: "/tmp/missing.mp3" });
+
+    expect(runPowerShellScript).not.toHaveBeenCalled();
+    expect(playTTS).toHaveBeenCalledExactlyOnceWith("test", "en", { signal: undefined });
   });
 });

@@ -1,13 +1,23 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
+import { access } from "node:fs/promises";
+import path from "node:path";
+
 import { runPowerShellScript } from "@raycast/utils";
-import fs from "fs";
-import path from "path";
 import { x } from "tinyexec";
 
 import { logError, logTrace, logWarn } from "@/shared/logger";
 
 import { playTTS } from "./tts";
+
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    await access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 interface PlayParams {
   audioPath: string;
@@ -66,7 +76,7 @@ export async function playWordAudio(
     return;
   }
 
-  if (!audioPath || !fs.existsSync(audioPath)) {
+  if (!audioPath || !(await fileExists(audioPath))) {
     logTrace("AudioPlayer", `file not found: ${word}, fallback to TTS directly`);
     await playTTS(word, fromLanguage, { signal });
     return;

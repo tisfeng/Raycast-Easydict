@@ -5,11 +5,7 @@ import { playTTS } from "./tts";
 
 vi.mock("@raycast/api", () => ({
   environment: { isDevelopment: false },
-  showToast: vi.fn(),
-  Toast: { Style: { Failure: "failure" } },
 }));
-
-vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
 
 vi.mock("native-say", () => ({
   getVoices: vi.fn().mockResolvedValue([]),
@@ -39,5 +35,34 @@ describe("playTTS", () => {
     await playTTS(text, "en");
 
     expect(say).toHaveBeenCalledExactlyOnceWith(spoken, { voice: undefined, skipRunningCheck: true });
+  });
+
+  it("rejects on an unsupported platform", async () => {
+    Object.defineProperty(process, "platform", { value: "linux" });
+
+    await expect(playTTS("hello", "en")).rejects.toThrow("TTS is not supported on linux");
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it("rejects when the language is not supported", async () => {
+    await expect(playTTS("hello", "unsupported-lang")).rejects.toThrow("Language unsupported-lang is not supported");
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it("rethrows errors from say when not aborted", async () => {
+    const failure = new Error("say failed");
+    vi.mocked(say).mockRejectedValueOnce(failure);
+
+    await expect(playTTS("hello", "en")).rejects.toBe(failure);
+  });
+
+  it("returns silently when say rejects after abort", async () => {
+    const controller = new AbortController();
+    vi.mocked(say).mockImplementationOnce(async () => {
+      controller.abort();
+      throw new Error("killed");
+    });
+
+    await expect(playTTS("hello", "en", { signal: controller.signal })).resolves.toBeUndefined();
   });
 });
