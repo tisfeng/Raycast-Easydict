@@ -3,25 +3,22 @@
 import { config } from "@/core/config";
 import type { LanguageCode, SourceLanguage } from "@/core/language/types";
 import { LanguageDetectType } from "@/core/results/kinds";
-import type { BaseDetectProvider } from "@/providers/detect/base";
-import { createEnabledDetectors } from "@/providers/detect/registry";
 import { CancelledError } from "@/shared/errors";
 import { logError, logSummary, logTrace } from "@/shared/logger";
 
-import type { DetectionDecision, DetectionObservation } from "./types";
+import type { DetectionDecision, DetectionObservation, LanguageDetector } from "./types";
 import { isChinese, isEnglishOrNumber } from "./utils";
 
 interface DetectSnapshot {
-  remote: readonly BaseDetectProvider[];
-  local: readonly BaseDetectProvider[];
+  remote: readonly LanguageDetector[];
+  local: readonly LanguageDetector[];
   preferred: readonly SourceLanguage[];
   speedFirst: boolean;
 }
 
 type SingleObservation = Extract<DetectionObservation, { kind: "single" }>;
 
-function createSnapshot(): DetectSnapshot {
-  const enabled = createEnabledDetectors();
+function createSnapshot(enabled: readonly LanguageDetector[]): DetectSnapshot {
   return {
     remote: enabled.filter((provider) => !provider.isLocal),
     local: enabled.filter((provider) => provider.isLocal),
@@ -30,9 +27,14 @@ function createSnapshot(): DetectSnapshot {
   };
 }
 
-export async function detectLanguage(text: string, signal?: AbortSignal): Promise<DetectionDecision> {
+export async function detectLanguage(
+  text: string,
+  signal?: AbortSignal,
+  detectors: readonly LanguageDetector[] | (() => readonly LanguageDetector[]) = [],
+): Promise<DetectionDecision> {
   if (signal?.aborted) throw new CancelledError();
-  const snapshot = createSnapshot();
+  const enabled = typeof detectors === "function" ? detectors() : detectors;
+  const snapshot = createSnapshot(enabled);
   const started = performance.now();
   const decision =
     (await detectRemote(text.toLowerCase(), snapshot, signal)) ?? (await detectLocal(text, snapshot, signal));

@@ -16,3 +16,13 @@ export type DetectionObservation =
 export type DetectionDecision =
   | { type: LanguageDetectType; language: LanguageCode; confirmed: boolean }
   | { type: LanguageDetectType; language: "auto"; confirmed: false };
+
+export interface DetectOptions {
+  signal?: AbortSignal;
+}
+
+export interface LanguageDetector {
+  readonly type: LanguageDetectType;
+  readonly isLocal: boolean;
+  detect(text: string, options?: DetectOptions): Promise<DetectionObservation>;
+}

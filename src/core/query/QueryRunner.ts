@@ -1,18 +1,19 @@
 import { myPreferences } from "@/consts";
 import { config } from "@/core/config";
 import { detectLanguage } from "@/core/detect";
+import type { LanguageDetector } from "@/core/detect/types";
 import { englishLanguageItem } from "@/core/language/consts";
 import type { LanguageItem } from "@/core/language/types";
 import { getLanguageItem } from "@/core/language/utils";
 import type {
+  DictionaryServiceConfig,
   QueryInput,
   QueryResult,
   QueryWordInfo,
   RuntimeServiceConfig,
   TranslationResult,
+  TranslationServiceConfig,
 } from "@/core/results/types";
-import type { DictionaryServiceConfig } from "@/providers/dictionary";
-import type { TranslationServiceConfig } from "@/providers/translation";
 import { CancelledError, RequestError } from "@/shared/errors";
 import { logTrace } from "@/shared/logger";
 
@@ -27,6 +28,7 @@ import {
 export interface QueryServiceSnapshot {
   translationServices: TranslationServiceConfig[];
   dictionaryServices: DictionaryServiceConfig[];
+  createDetectors?: () => readonly LanguageDetector[];
 }
 
 interface QueryOptions {
@@ -181,7 +183,11 @@ export class QueryRunner {
   private async detect(session: QuerySession, text: string, toLanguage: string, bypassCache: boolean) {
     try {
       const cached = bypassCache ? undefined : getCachedLanguageDetection(text);
-      const detection = cached ?? (await detectLanguage(text, session.controller.signal));
+      const detection =
+        cached ??
+        (await (session.services.createDetectors
+          ? detectLanguage(text, session.controller.signal, session.services.createDetectors)
+          : detectLanguage(text, session.controller.signal)));
       if (!this.isCurrent(session)) return;
       if (!cached) cacheLanguageDetection(text, detection, session.cacheGeneration);
       const fromLanguage = detection.language;

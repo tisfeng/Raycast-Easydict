@@ -85,3 +85,31 @@ export interface DictionaryResult {
 export type ProviderResult = TranslationResult | DictionaryResult;
 
 export type QueryResult = ProviderResult & RuntimeServiceMetadata & { readonly fromCache?: boolean };
+
+export interface DictionaryProvider {
+  readonly type: DictionaryType;
+  request(queryWordInfo: QueryInput, options?: RequestOptions): Promise<DictionaryResult>;
+}
+
+export interface TranslationProvider {
+  readonly type: TranslationType;
+  request(queryWordInfo: QueryInput, options?: RequestOptions): AsyncGenerator<StreamChunk, TranslationResult, unknown>;
+}
+
+export interface DictionaryServiceConfig<
+  Provider extends DictionaryProvider = DictionaryProvider,
+> extends RuntimeServiceConfig {
+  type: DictionaryType;
+  enabled: (queryWordInfo: QueryInput) => boolean;
+  createProvider: () => Provider;
+  canTriggerAutomaticAudio: boolean;
+}
+
+export interface TranslationServiceConfig<
+  Provider extends TranslationProvider = TranslationProvider,
+> extends RuntimeServiceConfig {
+  type: TranslationType;
+  enabled: (queryWordInfo: QueryInput) => boolean;
+  createProvider: () => Provider;
+  supplementOnly?: boolean;
+}

@@ -6,8 +6,7 @@ import type { TranslationContent } from "@/core/content/types";
 import type { DetectionDecision } from "@/core/detect/types";
 import { englishLanguageItem } from "@/core/language/consts";
 import { DictionaryType, LanguageDetectType, TranslationType } from "@/core/results/kinds";
-import type { QueryInput, QueryWordInfo, StreamChunk } from "@/core/results/types";
-import type { DictionaryServiceConfig } from "@/providers/dictionary";
+import type { DictionaryServiceConfig, QueryInput, QueryWordInfo, StreamChunk } from "@/core/results/types";
 import { BaseStreamingTranslateProvider } from "@/providers/translation/base";
 import { createDeferred } from "@/test-support/deferred";
 import { createDictionaryContent, createQueryInput, createQueryProviders } from "@/test-support/queryProviders";
@@ -361,6 +360,18 @@ describe("query results and services", () => {
     expect(runner.getSnapshot().isLoading).toBe(false);
     expect(runner.getSnapshot().queryResults).toEqual(accepted);
     expect(getCachedQueryResult(service, query)).toMatchObject({ content: { paragraphs: ["accepted"] } });
+  });
+
+  it("forwards a configured detector factory when running language detection", async () => {
+    const createDetectors = vi.fn(() => []);
+    detectLanguage.mockResolvedValueOnce({ type: LanguageDetectType.Simple, language: "en", confirmed: false });
+    runner.setServices({ dictionaryServices: [dictionary], translationServices: [], createDetectors });
+
+    runner.queryText("hello", "zh-CHS");
+    await nextTurn();
+
+    expect(detectLanguage).toHaveBeenCalledExactlyOnceWith("hello", expect.any(AbortSignal), createDetectors);
+    await resolveDictionary(0);
   });
 
   it("keeps the service configuration from query start while language detection is pending", async () => {

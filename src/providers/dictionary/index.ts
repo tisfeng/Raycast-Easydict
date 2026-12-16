@@ -2,7 +2,7 @@
 
 import { myPreferences } from "@/consts";
 import { DictionaryType } from "@/core/results/kinds";
-import type { QueryInput, RuntimeServiceConfig } from "@/core/results/types";
+import type { DictionaryServiceConfig as CoreDictionaryServiceConfig, QueryInput } from "@/core/results/types";
 import { builtinDictionaryProviders, getBuiltinProviderStatus } from "@/providers/catalog";
 import { getYoudaoWebDictionaryURL } from "@/providers/dictionary/youdao/utils";
 import type { BuiltinEnabledOverrides } from "@/providers/profiles/types";
@@ -13,12 +13,7 @@ import { LingueeDictionaryProvider } from "./linguee";
 import { WiktionaryDictionaryProvider } from "./wiktionary";
 import { YoudaoDictionaryProvider } from "./youdao";
 
-export interface DictionaryServiceConfig extends RuntimeServiceConfig {
-  type: DictionaryType;
-  enabled: (queryWordInfo: QueryInput) => boolean;
-  createProvider: () => BaseDictionaryProvider;
-  canTriggerAutomaticAudio: boolean;
-}
+export type DictionaryServiceConfig = CoreDictionaryServiceConfig<BaseDictionaryProvider>;
 
 const builtinProviderClasses = {
   [DictionaryType.Youdao]: YoudaoDictionaryProvider,

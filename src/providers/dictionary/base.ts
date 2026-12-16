@@ -2,7 +2,7 @@
 
 import type { DictionaryContent } from "@/core/content/types";
 import type { DictionaryType } from "@/core/results/kinds";
-import type { DictionaryResult, QueryInput, RequestOptions } from "@/core/results/types";
+import type { DictionaryProvider, DictionaryResult, QueryInput, RequestOptions } from "@/core/results/types";
 import { CancelledError, handleRequestError } from "@/shared/errors";
 import { createTimer } from "@/shared/logger";
 
@@ -15,7 +15,7 @@ type DictionaryLookup = DictionaryContent | Omit<DictionaryResult, "type">;
  * - `request()` is the public entry point — handles cancellation and error normalization
  * - `doQuery()` is implemented by each subclass with the actual API call
  */
-export abstract class BaseDictionaryProvider {
+export abstract class BaseDictionaryProvider implements DictionaryProvider {
   abstract type: DictionaryType;
 
   protected get logLabel(): string {

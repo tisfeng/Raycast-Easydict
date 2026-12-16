@@ -2,7 +2,7 @@
 
 import { myPreferences } from "@/consts";
 import { TranslationType } from "@/core/results/kinds";
-import type { QueryInput, RuntimeServiceConfig } from "@/core/results/types";
+import type { QueryInput, TranslationServiceConfig as CoreTranslationServiceConfig } from "@/core/results/types";
 import { builtinTranslationProviders, getBuiltinProviderStatus } from "@/providers/catalog";
 import { getLingueeWebDictionaryURL } from "@/providers/dictionary/linguee/url";
 import { getYoudaoWebDictionaryURL } from "@/providers/dictionary/youdao/utils";
@@ -20,12 +20,7 @@ import { GoogleTranslateProvider } from "./google";
 import { VolcanoTranslateProvider } from "./volcano";
 import { YoudaoTranslateProvider } from "./youdao";
 
-export interface TranslationServiceConfig extends RuntimeServiceConfig {
-  type: TranslationType;
-  enabled: (queryWordInfo: QueryInput) => boolean;
-  createProvider: () => BaseTranslateProvider;
-  supplementOnly?: boolean;
-}
+export type TranslationServiceConfig = CoreTranslationServiceConfig<BaseTranslateProvider>;
 
 function getBuiltinTranslationCacheIdentity(type: TranslationType): string {
   switch (type) {
