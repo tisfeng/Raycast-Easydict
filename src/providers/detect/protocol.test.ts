@@ -18,21 +18,13 @@ const preferences = vi.hoisted(() => ({
 }));
 
 vi.mock("@raycast/api", () => ({
-  environment: { extensionName: "easydict" },
+  environment: { extensionName: "easydict", isDevelopment: false },
   getPreferenceValues: vi.fn(() => preferences),
 }));
-vi.mock("@/consts", () => ({ myPreferences: preferences }));
-vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
 vi.mock("@/shared/http", () => ({ timedFetch: vi.fn() }));
 vi.mock("@/providers/shared/bing-request", () => ({ requestBing: vi.fn() }));
 vi.mock("@/providers/shared/volcano-sign", () => ({
   genVolcanoSign: () => ({ getUrl: () => "https://volcano.test", getConfig: () => ({ headers: {} }) }),
-}));
-vi.mock("@/shared/logger", () => ({
-  createTimer: () => ({ done: vi.fn(), fail: vi.fn() }),
-  logError: vi.fn(),
-  logWarn: vi.fn(),
-  logTrace: vi.fn(),
 }));
 
 beforeEach(() => vi.resetAllMocks());

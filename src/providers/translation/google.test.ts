@@ -5,13 +5,6 @@ import { CancelledError } from "@/shared/errors";
 
 import { GoogleTranslateProvider } from "./google";
 
-vi.mock("@raycast/api", () => ({
-  getPreferenceValues: () => ({}),
-  environment: { isDevelopment: false },
-}));
-
-vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
-
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();

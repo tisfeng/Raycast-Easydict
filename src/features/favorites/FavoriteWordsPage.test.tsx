@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
+import type * as raycastApi from "@raycast/api";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TranslationType } from "@/core/results/kinds";
 import type * as strokeOrder from "@/features/stroke-order";
-import type * as errorsModule from "@/shared/errors";
 
 import { decodeFavoriteSnapshot, decodeLegacyFavorites } from "./decode";
 import FavoriteWordsPage from "./FavoriteWordsPage";
@@ -20,22 +20,15 @@ const runtime = vi.hoisted(() => ({
   launch: vi.fn(),
   close: vi.fn(),
   remove: vi.fn().mockResolvedValue(undefined),
-  failure: vi.fn(),
-  errorToast: vi.fn(),
+  toast: vi.fn(),
 }));
-vi.mock("@/consts", () => ({ networkTimeout: 3000, myPreferences: { flagsAreNotLanguages: true } }));
 vi.mock("@/core/audio", () => ({ playQueryWordAudio: runtime.read, playTTS: runtime.tts }));
-vi.mock("@/shared/errors", async (importOriginal) => ({
-  ...(await importOriginal<typeof errorsModule>()),
-  showErrorToast: runtime.errorToast,
-}));
 vi.mock("@/features/stroke-order", async (importOriginal) => ({
   ...(await importOriginal<typeof strokeOrder>()),
   StrokeOrderPage: ({ characters }: { characters: string[] }) => (
     <div data-testid="stroke-order">{characters.join("")}</div>
   ),
 }));
-vi.mock("@raycast/utils", () => ({ showFailureToast: runtime.failure }));
 vi.mock("./useFavoriteWords", () => ({
   useFavoriteWords: () => ({
     favorites: runtime.favorites,
@@ -44,7 +37,8 @@ vi.mock("./useFavoriteWords", () => ({
     remove: runtime.remove,
   }),
 }));
-vi.mock("@raycast/api", async () => {
+vi.mock("@raycast/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof raycastApi>();
   const { createElement: h, createContext, useContext, useState } = await import("react");
   const selection = createContext<(id: string) => void>(() => undefined);
   const group = ({ children }: { children?: ReactNode }) => h("div", null, children);
@@ -65,6 +59,7 @@ vi.mock("@raycast/api", async () => {
     return h("article", { "aria-label": title }, h("button", { onClick: () => select(id) }, title), detail, actions);
   };
   return {
+    ...actual,
     List: Object.assign(
       ({ children, onSelectionChange }: { children: ReactNode; onSelectionChange: (id: string) => void }) =>
         h(selection.Provider, { value: onSelectionChange }, children),
@@ -86,11 +81,9 @@ vi.mock("@raycast/api", async () => {
       },
     }),
     ActionPanel: Object.assign(group, { Section: group }),
-    Icon: {},
-    Keyboard: { Shortcut: { Common: { Refresh: {}, Remove: {} } } },
-    Cache: class {},
-    environment: { isDevelopment: false },
     LaunchType: { UserInitiated: "user" },
+    getPreferenceValues: () => ({ ...actual.getPreferenceValues(), flagsAreNotLanguages: true }),
+    showToast: runtime.toast,
     launchCommand: runtime.launch,
     closeMainWindow: runtime.close,
   };
@@ -200,13 +193,27 @@ describe("favorite page content consumers", () => {
     render(<FavoriteWordsPage />);
     fireEvent.click(screen.getByRole("button", { name: "Open in Easydict" }));
     await waitFor(() =>
-      expect(runtime.failure).toHaveBeenCalledWith(launchError, { title: "Failed to open in Easydict" }),
+      expect(runtime.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          style: "failure",
+          title: "Failed to open in Easydict",
+          message: "launch failed",
+        }),
+      ),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Read Word" }));
-    await waitFor(() => expect(runtime.errorToast).toHaveBeenCalledWith(wordAudioError));
+    await waitFor(() =>
+      expect(runtime.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ style: "failure", title: "Error", message: "word audio failed" }),
+      ),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Read Translation" }));
-    await waitFor(() => expect(runtime.errorToast).toHaveBeenCalledWith(ttsError));
+    await waitFor(() =>
+      expect(runtime.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ style: "failure", title: "Error", message: "tts failed" }),
+      ),
+    );
   });
 });

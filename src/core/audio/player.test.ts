@@ -18,12 +18,6 @@ vi.mock("tinyexec", () => ({
   x: vi.fn(),
 }));
 
-vi.mock("@/shared/logger", () => ({
-  logError: vi.fn(),
-  logTrace: vi.fn(),
-  logWarn: vi.fn(),
-}));
-
 vi.mock("./tts", () => ({
   playTTS: vi.fn(),
 }));

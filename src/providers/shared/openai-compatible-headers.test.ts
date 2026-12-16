@@ -1,10 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { EASYDICT_VERSION } from "@/consts";
 
 import { getOpenAICompatibleRequestHeaders } from "./openai-compatible-headers";
-
-vi.mock("@raycast/api", () => ({ getPreferenceValues: () => ({}) }));
 
 describe("OpenAI-compatible request headers", () => {
   it.each(["https://opencode.ai/zen/go/v1"])("adds OpenCode Go headers for %s", (endpoint) => {

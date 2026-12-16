@@ -8,10 +8,6 @@ const testDoubles = vi.hoisted(() => ({
   logError: vi.fn(),
 }));
 
-vi.mock("@raycast/utils", () => ({
-  showFailureToast: vi.fn(),
-}));
-
 vi.mock("./logger", () => ({
   logError: testDoubles.logError,
   logTrace: vi.fn(),

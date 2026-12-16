@@ -9,8 +9,6 @@ vi.mock("@raycast/api", () => ({
   environment: { isDevelopment: false },
   LocalStorage: { getItem: vi.fn().mockResolvedValue(undefined) },
 }));
-vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
-vi.mock("@/consts", () => ({ myPreferences: { enableYoudaoDictionary: true, enableYoudaoTranslate: true } }));
 vi.mock("@/shared/http", () => ({
   timedFetch: Object.assign(vi.fn(), { raw: vi.fn().mockResolvedValue({ headers: new Headers() }) }),
 }));

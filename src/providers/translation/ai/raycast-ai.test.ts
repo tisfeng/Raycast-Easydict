@@ -17,14 +17,8 @@ vi.mock("@raycast/api", () => ({
     Model: { Test_Model: "test-model" },
     ask: testDoubles.ask,
   },
-  environment: { canAccess: testDoubles.canAccess },
+  environment: { canAccess: testDoubles.canAccess, isDevelopment: false },
   getPreferenceValues: () => ({}),
-}));
-
-vi.mock("@/shared/logger", () => ({
-  createTimer: () => ({ done: vi.fn(), fail: vi.fn() }),
-  logError: vi.fn(),
-  logTrace: vi.fn(),
 }));
 
 const profile: RaycastAIProfile = {

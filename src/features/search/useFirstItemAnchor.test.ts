@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { useFirstItemAnchor } from "./useFirstItemAnchor";
-
-vi.mock("@/shared/logger", () => ({ logTrace: vi.fn() }));
 
 describe("useFirstItemAnchor", () => {
   it("follows earlier provider results while selection remains automatic", () => {

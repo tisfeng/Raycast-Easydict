@@ -25,12 +25,6 @@ vi.mock("@raycast/api", () => ({
 }));
 vi.mock("@xsai/stream-text", () => ({ streamText: testDoubles.streamText }));
 vi.mock("@/shared/http", () => ({ timedFetch: { native: testDoubles.nativeFetch } }));
-vi.mock("@/shared/logger", () => ({
-  createTimer: () => ({ done: vi.fn(), fail: vi.fn() }),
-  logError: vi.fn(),
-  logTrace: vi.fn(),
-  logWarn: vi.fn(),
-}));
 
 beforeEach(() => {
   testDoubles.ask.mockReset();

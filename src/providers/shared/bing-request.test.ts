@@ -17,7 +17,6 @@ vi.mock("@raycast/api", async () => {
   };
 });
 
-vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
 vi.mock("@/shared/http", () => ({ timedFetch: { raw: vi.fn() } }));
 
 const fetchRaw = vi.mocked(timedFetch.raw);

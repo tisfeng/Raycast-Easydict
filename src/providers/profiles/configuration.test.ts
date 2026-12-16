@@ -23,10 +23,7 @@ const { storage, legacy } = vi.hoisted(() => ({
 vi.mock("@raycast/api", async () => {
   const { createLocalStorageMock } = await import("@/test-support/raycastStorage");
   const localStorage = createLocalStorageMock(storage);
-  return { LocalStorage: { ...localStorage, setItem: vi.fn(localStorage.setItem) } };
-});
-vi.mock("@/consts", () => ({
-  myPreferences: {
+  const preferences = {
     servicesOrder: "google,openai",
     get enableOpenAITranslate() {
       return legacy.openai.enabled;
@@ -55,9 +52,13 @@ vi.mock("@/consts", () => ({
     get geminiAPIKey() {
       return legacy.gemini.apiKey;
     },
-  },
-}));
-vi.mock("@/shared/logger", () => ({ createTimer: () => ({ done: vi.fn(), fail: vi.fn() }) }));
+  };
+  return {
+    environment: { isDevelopment: false },
+    getPreferenceValues: () => preferences,
+    LocalStorage: { ...localStorage, setItem: vi.fn(localStorage.setItem) },
+  };
+});
 
 beforeEach(() => {
   storage.clear();

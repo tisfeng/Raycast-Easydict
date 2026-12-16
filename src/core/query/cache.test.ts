@@ -33,10 +33,12 @@ const testState = vi.hoisted(() => {
 
 vi.mock("@raycast/api", async () => {
   const { createCacheMock } = await import("@/test-support/raycastStorage");
-  return { Cache: createCacheMock(testState.caches), environment: { isDevelopment: false } };
+  return {
+    Cache: createCacheMock(testState.caches),
+    environment: { isDevelopment: false },
+    getPreferenceValues: () => testState.preferences,
+  };
 });
-
-vi.mock("@/consts", () => ({ myPreferences: testState.preferences }));
 
 const query = { word: "cache", fromLanguage: "en", toLanguage: "zh-CHS", isWord: true } as const;
 

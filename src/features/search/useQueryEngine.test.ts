@@ -24,10 +24,14 @@ import { useQueryEngine } from "./useQueryEngine";
 
 const { preferences, detectLanguage, playQueryWordAudio } = vi.hoisted(() => ({
   preferences: {
+    language1: "en",
+    language2: "zh-CHS",
     queryCacheMode: "off",
     aiQueryCacheMode: "off",
     enableAutomaticPlayWordAudio: true,
+    enableDetectLanguageSpeedFirst: true,
     flagsAreNotLanguages: false,
+    servicesOrder: "",
   },
   detectLanguage: vi.fn(),
   playQueryWordAudio: vi.fn().mockResolvedValue(undefined),
@@ -35,13 +39,13 @@ const { preferences, detectLanguage, playQueryWordAudio } = vi.hoisted(() => ({
 
 vi.mock("@raycast/api", async () => {
   const { createCacheMock } = await import("@/test-support/raycastStorage");
-  return { Cache: createCacheMock(), environment: { isDevelopment: false } };
-});
-vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
-vi.mock("@/consts", () => ({ myPreferences: preferences }));
-vi.mock("@/core/config", async () => {
-  const { englishLanguageItem, chineseLanguageItem } = await import("@/core/language/consts");
-  return { config: { preferredLanguages: [englishLanguageItem, chineseLanguageItem] } };
+  return {
+    Cache: createCacheMock(),
+    environment: { isDevelopment: false },
+    getPreferenceValues: () => preferences,
+    showToast: vi.fn(),
+    Toast: { Style: { Failure: "failure" } },
+  };
 });
 vi.mock("@/core/detect", () => ({ detectLanguage }));
 vi.mock("@/core/audio", () => ({ playQueryWordAudio }));

@@ -24,11 +24,11 @@ type AnkiRequestBody =
 const timedFetch = vi.hoisted(() => vi.fn());
 const showToast = vi.hoisted(() => vi.fn());
 
-vi.mock("@/consts", () => ({ myPreferences: { ankiDeckName: "", ankiConnectUrl: "" } }));
 vi.mock("@/shared/http", () => ({ timedFetch }));
 // Saved content resolves SVG text colors against Raycast's appearance.
 vi.mock("@raycast/api", () => ({
   environment: { appearance: "light", isDevelopment: false },
+  getPreferenceValues: () => ({ ankiDeckName: "", ankiConnectUrl: "" }),
   showToast,
   Toast: { Style: { Animated: "animated", Success: "success", Failure: "failure" } },
 }));

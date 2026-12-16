@@ -15,7 +15,6 @@ const testDoubles = vi.hoisted(() => ({
 
 vi.mock("tinyexec", () => ({ x: testDoubles.x }));
 vi.mock("@/shared/http", () => ({ timedFetch: testDoubles.timedFetch }));
-vi.mock("@raycast/api", () => ({ environment: { isDevelopment: false } }));
 
 const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform");
 let tempDir: string;

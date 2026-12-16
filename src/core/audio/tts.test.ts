@@ -3,10 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { playTTS } from "./tts";
 
-vi.mock("@raycast/api", () => ({
-  environment: { isDevelopment: false },
-}));
-
 vi.mock("native-say", () => ({
   getVoices: vi.fn().mockResolvedValue([]),
   killRunningSay: vi.fn().mockResolvedValue(undefined),

@@ -16,7 +16,6 @@ const doubles = vi.hoisted(() => ({
   logError: vi.fn(),
   timerFail: vi.fn(),
 }));
-vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
 vi.mock("@/core/config", () => ({ config: doubles.settings }));
 vi.mock("@/shared/logger", () => ({
   createTimer: () => ({ done: vi.fn(), fail: doubles.timerFail }),

@@ -20,7 +20,6 @@ const testDoubles = vi.hoisted(() => ({
 
 vi.mock("@xsai/stream-text", () => ({ streamText: testDoubles.streamText }));
 vi.mock("@/shared/http", () => ({ timedFetch: testDoubles.fetch }));
-vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
 vi.mock("@raycast/api", async () => {
   const { createCacheMock } = await import("@/test-support/raycastStorage");
   const group = ({ children }: PropsWithChildren) => <>{children}</>;

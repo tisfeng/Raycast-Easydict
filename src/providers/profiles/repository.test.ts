@@ -16,11 +16,11 @@ const storage = vi.hoisted(() => new Map<string, string>());
 vi.mock("@raycast/api", async () => {
   const { createLocalStorageMock } = await import("@/test-support/raycastStorage");
   const localStorage = createLocalStorageMock(storage);
-  return { LocalStorage: { ...localStorage, setItem: vi.fn(localStorage.setItem) } };
+  return {
+    environment: { isDevelopment: false },
+    LocalStorage: { ...localStorage, setItem: vi.fn(localStorage.setItem) },
+  };
 });
-vi.mock("@/shared/logger", () => ({
-  createTimer: () => ({ done: vi.fn(), fail: vi.fn() }),
-}));
 
 beforeEach(() => {
   storage.clear();
