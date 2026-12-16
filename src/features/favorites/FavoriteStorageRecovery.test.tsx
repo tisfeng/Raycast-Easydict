@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type * as raycastUtils from "@raycast/utils";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,12 +20,18 @@ const runtime = vi.hoisted(() => ({
   toast: vi.fn(),
   failure: vi.fn(),
 }));
-vi.mock("@raycast/utils", () => ({ showFailureToast: runtime.failure }));
+vi.mock("@raycast/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof raycastUtils>()),
+  showFailureToast: runtime.failure,
+}));
 vi.mock("@raycast/api", async () => {
-  const { createElement, useState } = await import("react");
+  const { createContext, createElement, useContext, useState } = await import("react");
   const { createLocalStorageMock } = await import("@/test-support/raycastStorage");
+  const formValues = createContext<Record<string, unknown>>({});
   const group = ({ children, actions }: { children?: ReactNode; actions?: ReactNode }) =>
     createElement("div", null, children, actions);
+  const form = ({ children, actions }: { children?: ReactNode; actions?: ReactNode }) =>
+    createElement(formValues.Provider, { value: {} }, createElement("div", null, children, actions));
   const action = ({ title, onAction }: { title: string; onAction?: () => void }) =>
     createElement("button", { onClick: onAction }, title);
   const push = ({ title, target }: { title: string; target: ReactNode }) => {
@@ -35,34 +42,41 @@ vi.mock("@raycast/api", async () => {
     Action: Object.assign(action, {
       Push: push,
       Open: action,
-      SubmitForm: ({ title, onSubmit }: { title: string; onSubmit: () => void }) =>
-        createElement("button", { onClick: onSubmit }, title),
+      SubmitForm: ({ title, onSubmit }: { title: string; onSubmit: (values: Record<string, unknown>) => void }) => {
+        const values = useContext(formValues);
+        return createElement("button", { onClick: () => onSubmit({ ...values }) }, title);
+      },
     }),
     ActionPanel: group,
     Detail: ({ markdown, actions }: { markdown: string; actions: ReactNode }) =>
       createElement("div", null, markdown, actions),
-    Form: Object.assign(group, {
+    Form: Object.assign(form, {
       FilePicker: ({
+        id,
         title,
-        value,
+        value = [],
         onChange,
         error,
       }: {
+        id: string;
         title: string;
-        value: string[];
-        onChange: (paths: string[]) => void;
+        value?: string[];
+        onChange?: (paths: string[]) => void;
         error?: string;
-      }) =>
-        createElement(
+      }) => {
+        const values = useContext(formValues);
+        values[id] = value;
+        return createElement(
           "div",
           null,
           createElement("input", {
             "aria-label": title,
             value: value[0] ?? "",
-            onChange: (event: { target: { value: string } }) => onChange([event.target.value]),
+            onChange: (event: { target: { value: string } }) => onChange?.([event.target.value]),
           }),
           error,
-        ),
+        );
+      },
     }),
     Icon: { Download: "download", ArrowClockwise: "refresh" },
     Keyboard: { Shortcut: { Common: { Refresh: {} } } },
@@ -120,6 +134,16 @@ describe("favorite recovery actions", () => {
     expect(screen.queryByRole("button", { name: "Restore Previous-Version Favorites" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Export Original Data" }));
     await screen.findByRole("button", { name: "Open Backup Folder" });
+  });
+
+  it("shows a validation error without confirming when submitted without a chosen file", async () => {
+    await renderRecovery();
+    fireEvent.click(screen.getByRole("button", { name: "Restore from Backup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore Backup" }));
+    await screen.findByText("Choose a favorites backup JSON file.");
+    expect(runtime.confirm).not.toHaveBeenCalled();
+    expect(runtime.failure).not.toHaveBeenCalled();
+    expect(runtime.pop).not.toHaveBeenCalled();
   });
 
   it("rejects an invalid chosen backup before asking to replace any data", async () => {

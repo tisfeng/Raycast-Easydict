@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TranslationType } from "@/core/results/kinds";
+import type * as errorsModule from "@/shared/errors";
 
 import { decodeFavoriteSnapshot, decodeLegacyFavorites } from "./decode";
 import FavoriteWordsPage from "./FavoriteWordsPage";
@@ -18,13 +19,19 @@ const runtime = vi.hoisted(() => ({
   launch: vi.fn(),
   close: vi.fn(),
   remove: vi.fn().mockResolvedValue(undefined),
+  failure: vi.fn(),
+  errorToast: vi.fn(),
 }));
 vi.mock("@/consts", () => ({ networkTimeout: 3000, myPreferences: { flagsAreNotLanguages: true } }));
 vi.mock("@/core/audio", () => ({ playQueryWordAudio: runtime.read, playTTS: runtime.tts }));
+vi.mock("@/shared/errors", async (importOriginal) => ({
+  ...(await importOriginal<typeof errorsModule>()),
+  showErrorToast: runtime.errorToast,
+}));
 vi.mock("@/components/pages/StrokeOrderPage", () => ({
   default: ({ characters }: { characters: string[] }) => <div data-testid="stroke-order">{characters.join("")}</div>,
 }));
-vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
+vi.mock("@raycast/utils", () => ({ showFailureToast: runtime.failure }));
 vi.mock("./useFavoriteWords", () => ({
   useFavoriteWords: () => ({
     favorites: runtime.favorites,
@@ -175,5 +182,27 @@ describe("favorite page content consumers", () => {
     expect(runtime.tts).toHaveBeenLastCalledWith("你好", "zh-CHS");
     fireEvent.click(screen.getByRole("button", { name: "Remove from Favorites" }));
     expect(runtime.remove).toHaveBeenLastCalledWith(runtime.favorites[0].query);
+  });
+
+  it("reports launch and audio playback failures via error toasts at the UI boundary", async () => {
+    runtime.favorites = [roundTripFavorite("garden", "花园")];
+    const launchError = new Error("launch failed");
+    const wordAudioError = new Error("word audio failed");
+    const ttsError = new Error("tts failed");
+    runtime.launch.mockRejectedValueOnce(launchError);
+    runtime.read.mockRejectedValueOnce(wordAudioError);
+    runtime.tts.mockRejectedValueOnce(ttsError);
+
+    render(<FavoriteWordsPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Open in Easydict" }));
+    await waitFor(() =>
+      expect(runtime.failure).toHaveBeenCalledWith(launchError, { title: "Failed to open in Easydict" }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Read Word" }));
+    await waitFor(() => expect(runtime.errorToast).toHaveBeenCalledWith(wordAudioError));
+
+    fireEvent.click(screen.getByRole("button", { name: "Read Translation" }));
+    await waitFor(() => expect(runtime.errorToast).toHaveBeenCalledWith(ttsError));
   });
 });

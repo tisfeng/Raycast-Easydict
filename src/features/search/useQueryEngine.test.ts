@@ -13,8 +13,8 @@ import { getDisplaySectionIds, getListItemId } from "@/core/query/displayIdentit
 import type { QueryServiceSnapshot } from "@/core/query/QueryRunner";
 import { DictionaryType, LanguageDetectType, TranslationType } from "@/core/results/kinds";
 import type { QueryInput, StreamChunk } from "@/core/results/types";
-import { buildFavoriteWord, resolveFavoriteTranslations } from "@/features/favorites/model";
-import { favoriteMarkdown } from "@/features/favorites/view";
+import { buildFavoriteWord } from "@/features/favorites/model";
+import { favoriteMarkdown, resolveFavoriteTranslations } from "@/features/favorites/view";
 import type { DictionaryServiceConfig } from "@/providers/dictionary";
 import { BaseStreamingTranslateProvider } from "@/providers/translation/base";
 import { createDeferred } from "@/test-support/deferred";

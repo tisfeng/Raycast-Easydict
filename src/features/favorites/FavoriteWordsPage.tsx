@@ -19,15 +19,15 @@ import { myPreferences } from "@/consts";
 import { playQueryWordAudio, playTTS } from "@/core/audio";
 import { getLangCode, lookupLanguageItem } from "@/core/language/utils";
 import { getStrokeOrderCharacters } from "@/core/stroke-order";
+import { showErrorToast } from "@/shared/errors";
 import { logError } from "@/shared/logger";
 import { shortcuts } from "@/shared/shortcuts";
 
-import { addFavoritesToAnkiWithToast } from "./ankiToast";
-import { copyAllText } from "./copyFavorites";
+import { addFavoritesToAnkiWithToast } from "./anki";
 import { FavoriteStorageRecovery } from "./FavoriteStorageRecovery";
-import { favoriteKeyOf, type FavoriteWord, resolveFavoriteTranslations } from "./model";
+import { favoriteKeyOf, type FavoriteWord } from "./model";
 import { useFavoriteWords } from "./useFavoriteWords";
-import { favoriteMarkdown } from "./view";
+import { copyAllText, favoriteMarkdown, resolveFavoriteTranslations } from "./view";
 
 /**
  * Browse and manage favorite words saved from the dictionary view. Renders the
@@ -136,7 +136,7 @@ function FavoriteItem({
       });
     } catch (error) {
       logError("FavoriteWordsPage", `launch easydict error: ${error}`);
-      showFailureToast(String(error), { title: "Failed to open in Easydict" });
+      await showFailureToast(error, { title: "Failed to open in Easydict" });
     }
   };
 
@@ -182,12 +182,16 @@ function FavoriteItem({
               title="Read Word"
               icon={Icon.Play}
               shortcut={shortcuts.readQueryText}
-              onAction={() => playQueryWordAudio(favorite.query)}
+              onAction={() => void Promise.resolve(playQueryWordAudio(favorite.query)).catch(showErrorToast)}
             />
             <Action
               title="Read Translation"
               icon={Icon.Play}
-              onAction={() => translation && playTTS(translation, favorite.query.toLanguage)}
+              onAction={() =>
+                void (
+                  translation && Promise.resolve(playTTS(translation, favorite.query.toLanguage)).catch(showErrorToast)
+                )
+              }
             />
           </ActionPanel.Section>
 

@@ -7,7 +7,13 @@ import type { DictionaryContent } from "@/core/content/types";
 import { DictionaryType, TranslationType } from "@/core/results/kinds";
 import type { QueryWordInfo } from "@/core/results/types";
 
-import { addFavoritesToAnki, buildAnkiNote, normalizeAnkiUrl, resolveAnkiDeckName } from "./anki";
+import {
+  addFavoritesToAnki,
+  addFavoritesToAnkiWithToast,
+  buildAnkiNote,
+  normalizeAnkiUrl,
+  resolveAnkiDeckName,
+} from "./anki";
 import { buildFavoriteWord, type FavoriteWord } from "./model";
 
 type AnkiRequestBody =
@@ -16,10 +22,16 @@ type AnkiRequestBody =
   | { action: "canAddNotesWithErrorDetail" | "addNotes"; params: { notes: ReturnType<typeof buildAnkiNote>[] } };
 
 const timedFetch = vi.hoisted(() => vi.fn());
+const showToast = vi.hoisted(() => vi.fn());
 
+vi.mock("@/consts", () => ({ myPreferences: { ankiDeckName: "", ankiConnectUrl: "" } }));
 vi.mock("@/shared/http", () => ({ timedFetch }));
 // Saved content resolves SVG text colors against Raycast's appearance.
-vi.mock("@raycast/api", () => ({ environment: { appearance: "light" } }));
+vi.mock("@raycast/api", () => ({
+  environment: { appearance: "light", isDevelopment: false },
+  showToast,
+  Toast: { Style: { Animated: "animated", Success: "success", Failure: "failure" } },
+}));
 
 const query: QueryWordInfo = { word: "ephemeral", fromLanguage: "en", toLanguage: "zh-CHS", isWord: true };
 
@@ -198,5 +210,15 @@ describe("addFavoritesToAnki", () => {
         }),
       }),
     );
+  });
+
+  it("updates the progress toast when adding favorites with toast feedback", async () => {
+    const toast = { style: "animated", title: "Adding to Anki...", message: undefined as string | undefined };
+    showToast.mockReset().mockResolvedValue(toast);
+
+    await addFavoritesToAnkiWithToast([favorite("one")], { justFavorited: true });
+
+    expect(showToast).toHaveBeenCalledWith({ style: "animated", title: "Adding to Anki..." });
+    expect(toast).toEqual({ style: "success", title: "Added to Favorites and Anki", message: "Deck: Easydict" });
   });
 });

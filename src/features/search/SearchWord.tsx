@@ -12,7 +12,7 @@ import { isLanguageCode } from "@/core/language/utils";
 import { getDisplaySectionIds, getListItemId } from "@/core/query/displayIdentities";
 import { getListItemIcon } from "@/core/results/icons";
 import type { QueryInput, QueryWordInfo } from "@/core/results/types";
-import { addFavoritesToAnkiWithToast } from "@/features/favorites/ankiToast";
+import { addFavoritesToAnkiWithToast } from "@/features/favorites/anki";
 import { buildFavoriteWord } from "@/features/favorites/model";
 import { useFavoriteWords } from "@/features/favorites/useFavoriteWords";
 import type { OpenAICompatibleProfile } from "@/providers/profiles/types";

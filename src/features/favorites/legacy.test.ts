@@ -4,8 +4,7 @@ import { renderStandaloneRow } from "@/core/content/render";
 import { getStrokeOrderCharacters } from "@/core/stroke-order/characters";
 
 import { decodeFavoriteSnapshot, decodeLegacyFavorites } from "./decode";
-import { resolveFavoriteTranslations } from "./model";
-import { favoriteMarkdown, getFavoriteView } from "./view";
+import { favoriteMarkdown, getFavoriteView, resolveFavoriteTranslations } from "./view";
 
 const query = { word: "hello", fromLanguage: "en", toLanguage: "zh-CHS", isWord: true };
 const oldRow = {

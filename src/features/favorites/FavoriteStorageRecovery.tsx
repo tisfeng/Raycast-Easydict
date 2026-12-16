@@ -15,7 +15,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useState } from "react";
 
 import { decodeFavoriteBackup, exportFavoriteWords, type FavoriteStorageState } from "./repository";
@@ -101,60 +101,54 @@ export function FavoriteStorageRecovery({
 
 function RestoreFavoriteBackup({ onRestore }: { onRestore: (path: string) => Promise<string | undefined> }) {
   const { pop } = useNavigation();
-  const [files, setFiles] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string>();
-  const submit = async () => {
-    const path = files[0];
-    if (!path) {
-      setError("Choose a favorites backup JSON file.");
-      return;
-    }
-    setIsLoading(true);
-    try {
-      const favorites = decodeFavoriteBackup(await readFile(path, "utf8"));
-      if (
-        !(await confirmAlert({
-          title: `Restore ${favorites.length} Favorites?`,
-          message: "Your current saved data will be backed up locally before it is replaced.",
-          primaryAction: { title: "Restore Backup" },
-        }))
-      )
-        return;
-      const backup = await onRestore(path);
-      await showToast({
-        style: Toast.Style.Success,
-        title: "Favorites Restored",
-        message: backup ? `Previous data saved to ${backup}` : undefined,
-      });
-      pop();
-    } catch (error) {
-      await showFailureToast(error, { title: "Failed to Restore Favorites" });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const { handleSubmit, itemProps } = useForm<{ backup: string[] }>({
+    initialValues: { backup: [] },
+    validation: {
+      backup: (value) => (!value?.length || !value[0] ? "Choose a favorites backup JSON file." : undefined),
+    },
+    async onSubmit({ backup }) {
+      const path = backup[0];
+      setIsLoading(true);
+      try {
+        const favorites = decodeFavoriteBackup(await readFile(path, "utf8"));
+        if (
+          !(await confirmAlert({
+            title: `Restore ${favorites.length} Favorites?`,
+            message: "Your current saved data will be backed up locally before it is replaced.",
+            primaryAction: { title: "Restore Backup" },
+          }))
+        )
+          return;
+        const backupPath = await onRestore(path);
+        await showToast({
+          style: Toast.Style.Success,
+          title: "Favorites Restored",
+          message: backupPath ? `Previous data saved to ${backupPath}` : undefined,
+        });
+        pop();
+      } catch (error) {
+        await showFailureToast(error, { title: "Failed to Restore Favorites" });
+      } finally {
+        setIsLoading(false);
+      }
+    },
+  });
   return (
     <Form
       navigationTitle="Restore Favorites"
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Restore Backup" icon={Icon.ArrowClockwise} onSubmit={submit} />
+          <Action.SubmitForm title="Restore Backup" icon={Icon.ArrowClockwise} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.FilePicker
-        id="backup"
         title="Backup File"
         allowMultipleSelection={false}
         canChooseDirectories={false}
-        value={files}
-        error={error}
-        onChange={(files) => {
-          setFiles(files);
-          setError(undefined);
-        }}
+        {...itemProps.backup}
       />
     </Form>
   );

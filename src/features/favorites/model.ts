@@ -11,7 +11,6 @@ import type {
 } from "@/core/results/types";
 
 import type { LegacySavedContent } from "./legacy";
-import { getFavoriteView } from "./view";
 
 export type SavedService = (ProviderResult | { readonly type: QueryType; readonly content: LegacySavedContent }) &
   RuntimeServiceMetadata & { readonly primarySupplement?: PrimarySupplement };
@@ -34,28 +33,6 @@ export function buildFavoriteWord(query: QueryWordInfo, services: readonly Compo
     ),
     createdAt: Date.now(),
   };
-}
-
-/** Derive fresh previews from the same lightweight rows used to display the saved content. */
-export function resolveFavoriteTranslations(favorite: FavoriteWord): readonly string[] | undefined {
-  if (favorite.legacyPreview?.length) return favorite.legacyPreview;
-  const freshServices = favorite.services.filter((service) => service.content.kind !== "legacy");
-  const sections = getFavoriteView({ ...favorite, services: freshServices });
-  const translation = sections.find((section) => section.service.kind === "translation")?.items[0];
-  if (translation?.copyText) {
-    const lines = translation.copyText
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-    if (lines.length) return lines;
-  }
-  for (const section of sections) {
-    if (section.service.kind !== "dictionary") continue;
-    for (const item of section.items) {
-      if (item.kind === "translation" && item.title.trim()) return [item.title.trim()];
-    }
-  }
-  return undefined;
 }
 
 /** The same text with a different translation direction is a separate favorite. */

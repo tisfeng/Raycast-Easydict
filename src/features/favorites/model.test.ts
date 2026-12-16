@@ -5,8 +5,8 @@ import { DictionaryType, TranslationType } from "@/core/results/kinds";
 import { getStrokeOrderCharacters } from "@/core/stroke-order/characters";
 
 import { decodeFavoriteSnapshot } from "./decode";
-import { buildFavoriteWord, favoriteKeyOf, resolveFavoriteTranslations } from "./model";
-import { favoriteMarkdown, getFavoriteView } from "./view";
+import { buildFavoriteWord, favoriteKeyOf } from "./model";
+import { copyAllText, favoriteMarkdown, getFavoriteView, resolveFavoriteTranslations } from "./view";
 
 const query = { word: "good", fromLanguage: "en", toLanguage: "zh-CHS", isWord: true };
 const dictionary: ComposedService = {
@@ -122,5 +122,31 @@ describe("favorite snapshots", () => {
     const favorite = decodeFavoriteSnapshot({ query, services: [], createdAt: 1, legacyPreview: [] });
     expect(resolveFavoriteTranslations(favorite)).toBeUndefined();
     expect(favoriteMarkdown(favorite)).toContain("## 𝐠𝐨𝐨𝐝");
+  });
+});
+
+describe("copyAllText", () => {
+  function translationFavorite(word: string, paragraphs: string[]) {
+    const wordQuery = { word, fromLanguage: "en", toLanguage: "zh-CHS", isWord: true };
+    return buildFavoriteWord(wordQuery, [
+      {
+        type: TranslationType.Google,
+        serviceId: "google",
+        serviceLabel: "Google",
+        serviceOrder: 0,
+        content: { kind: "translation", query: wordQuery, paragraphs },
+      },
+    ]);
+  }
+
+  it("exports ordered words with tab-separated, comma-joined translations and empty missing columns", () => {
+    expect(
+      copyAllText([
+        translationFavorite("serendipity", ["机缘巧合", "意外发现"]),
+        translationFavorite("ephemeral", ["短暂"]),
+        translationFavorite("unknown", []),
+      ]),
+    ).toBe("serendipity\t机缘巧合, 意外发现\nephemeral\t短暂\nunknown\t");
+    expect(copyAllText([])).toBe("");
   });
 });
