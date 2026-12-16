@@ -12,8 +12,7 @@ import {
   syncAIProviderOrders,
 } from "@/providers/order";
 
-import { normalizeOpenAICompatibleEndpoint } from "./endpoint";
-import { inferTokenLimitMode } from "./tokenLimit";
+import { inferTokenLimitMode, normalizeOpenAICompatibleEndpoint } from "./profile";
 import type {
   LegacyAIProviderName,
   OpenAICompatibleProfile,

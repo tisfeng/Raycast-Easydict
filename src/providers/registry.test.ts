@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { myPreferences } from "@/consts";
 import { DictionaryType, TranslationType } from "@/core/results/kinds";
 import type { QueryInput } from "@/core/results/types";
-import { getAIProviderCacheIdentity } from "@/providers/profiles/cacheIdentity";
+import { getAIProviderCacheIdentity } from "@/providers/profiles/profile";
 import type { OpenAICompatibleProfile, StoredAIProviderState } from "@/providers/profiles/types";
 
 import {

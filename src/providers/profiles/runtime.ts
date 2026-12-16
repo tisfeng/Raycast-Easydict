@@ -2,7 +2,7 @@
 
 import { AI } from "@raycast/api";
 
-import { normalizeOpenAICompatibleEndpoint } from "./endpoint";
+import { normalizeOpenAICompatibleEndpoint } from "./profile";
 import type { AIProviderProfile, JSONOutputMode, TokenLimitMode } from "./types";
 
 interface AIProviderRuntimeBase {

@@ -5,8 +5,7 @@ import { builtinProviderCatalog } from "@/providers/catalog";
 import { getBuiltinProviderCandidates } from "@/providers/order";
 import { normalizeError } from "@/shared/errors";
 
-import { LEGACY_AI_PROVIDER_NAMES, migrateLegacyAIProviderState } from "./legacy";
-import { getLegacyAIProviderConfiguration } from "./legacyConfiguration";
+import { LEGACY_AI_PROVIDER_NAMES, type LegacyAIProviderConfiguration, migrateLegacyAIProviderState } from "./legacy";
 import {
   type AIProviderLoadResult,
   createEmptyAIProviderState,
@@ -14,6 +13,24 @@ import {
   saveAIProviderState,
 } from "./repository";
 import type { StoredAIProviderState } from "./types";
+
+export function getLegacyAIProviderConfiguration(): LegacyAIProviderConfiguration {
+  return {
+    openai: {
+      enabled: myPreferences.enableOpenAITranslate,
+      endpoint: myPreferences.openAIAPIURL.trim(),
+      model: myPreferences.openAIModel.trim(),
+      apiKey: myPreferences.openAIAPIKey?.trim() ?? "",
+      forceMaxCompletionTokens: myPreferences.forceMaxCompletionTokens,
+    },
+    gemini: {
+      enabled: myPreferences.enableGeminiTranslate,
+      endpoint: myPreferences.geminiAPIURL.trim(),
+      model: myPreferences.geminiModel.trim(),
+      apiKey: myPreferences.geminiAPIKey?.trim() ?? "",
+    },
+  };
+}
 
 export type AIProviderConfigurationLoadResult =
   | Exclude<AIProviderLoadResult, { kind: "missing" | "ready" }>

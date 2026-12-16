@@ -11,7 +11,7 @@ import {
   OPENAI_COMPATIBLE_PRESETS,
   type OpenAICompatiblePresetName,
 } from "@/providers/profiles/presets";
-import { normalizeAIProviderProfile } from "@/providers/profiles/profile";
+import { getAIProviderCacheIdentity, normalizeAIProviderProfile } from "@/providers/profiles/profile";
 import { resolveAIProviderRuntimeConfig } from "@/providers/profiles/runtime";
 import type { AIProviderProfile, JSONOutputMode, TokenLimitMode, WordResultMode } from "@/providers/profiles/types";
 import { createAITranslationProvider } from "@/providers/translation/ai";
@@ -19,7 +19,6 @@ import { normalizeError } from "@/shared/errors";
 import { logTrace, logWarn } from "@/shared/logger";
 
 import { type AIModelOption, resolveAIProviderModelCatalog } from "./modelCatalog";
-import { getAIProviderTestFingerprint } from "./testFingerprint";
 
 type IconSelection =
   Exclude<ProviderIconConfig["kind"], "preset"> | Extract<ProviderIconConfig, { kind: "preset" }>["name"];
@@ -75,7 +74,7 @@ export function AIProviderForm({
   const loadedModelsKey = useRef<string | null>(null);
   const loadingModelsKey = useRef<string | null>(null);
   const [lastTestedFingerprint, setLastTestedFingerprint] = useState<string | undefined>(() =>
-    isNewProvider ? undefined : getAIProviderTestFingerprint(profile),
+    isNewProvider ? undefined : getAIProviderCacheIdentity(profile),
   );
 
   function selectPreset(nextPresetName: OpenAICompatiblePresetName) {
@@ -170,7 +169,7 @@ export function AIProviderForm({
       }
       if (!translation) throw new Error("The provider returned an empty translation.");
 
-      setLastTestedFingerprint(getAIProviderTestFingerprint(testedDraft));
+      setLastTestedFingerprint(getAIProviderCacheIdentity(testedDraft));
       const usedPromptFallback = testedDraft !== draft;
       toast.style = Toast.Style.Success;
       toast.title = usedPromptFallback ? "Provider test succeeded with fallback" : "Provider test succeeded";
@@ -287,7 +286,7 @@ export function AIProviderForm({
 
   const customModel = modelSearchText.trim();
   const modelOptions = mergeModelOptions(model, availableModels, modelCatalog.allowsCustomModel);
-  const draftNeedsTesting = lastTestedFingerprint !== getAIProviderTestFingerprint(buildDraftProfile());
+  const draftNeedsTesting = lastTestedFingerprint !== getAIProviderCacheIdentity(buildDraftProfile());
 
   return (
     <Form

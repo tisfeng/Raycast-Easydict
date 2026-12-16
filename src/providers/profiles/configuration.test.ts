@@ -25,8 +25,38 @@ vi.mock("@raycast/api", async () => {
   const localStorage = createLocalStorageMock(storage);
   return { LocalStorage: { ...localStorage, setItem: vi.fn(localStorage.setItem) } };
 });
-vi.mock("@/consts", () => ({ myPreferences: { servicesOrder: "google,openai" } }));
-vi.mock("./legacyConfiguration", () => ({ getLegacyAIProviderConfiguration: () => legacy }));
+vi.mock("@/consts", () => ({
+  myPreferences: {
+    servicesOrder: "google,openai",
+    get enableOpenAITranslate() {
+      return legacy.openai.enabled;
+    },
+    get openAIAPIURL() {
+      return legacy.openai.endpoint;
+    },
+    get openAIModel() {
+      return legacy.openai.model;
+    },
+    get openAIAPIKey() {
+      return legacy.openai.apiKey;
+    },
+    get forceMaxCompletionTokens() {
+      return legacy.openai.forceMaxCompletionTokens;
+    },
+    get enableGeminiTranslate() {
+      return legacy.gemini.enabled;
+    },
+    get geminiAPIURL() {
+      return legacy.gemini.endpoint;
+    },
+    get geminiModel() {
+      return legacy.gemini.model;
+    },
+    get geminiAPIKey() {
+      return legacy.gemini.apiKey;
+    },
+  },
+}));
 vi.mock("@/shared/logger", () => ({ createTimer: () => ({ done: vi.fn(), fail: vi.fn() }) }));
 
 beforeEach(() => {

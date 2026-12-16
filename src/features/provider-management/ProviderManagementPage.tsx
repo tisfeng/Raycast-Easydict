@@ -35,9 +35,8 @@ import {
   reconcileProviderOrder,
   syncAIProviderOrders,
 } from "@/providers/order";
-import { resetAIProviderConfiguration } from "@/providers/profiles/configuration";
+import { getLegacyAIProviderConfiguration, resetAIProviderConfiguration } from "@/providers/profiles/configuration";
 import { createProfileFromLegacySettings, LEGACY_AI_PROVIDER_NAMES } from "@/providers/profiles/legacy";
-import { getLegacyAIProviderConfiguration } from "@/providers/profiles/legacyConfiguration";
 import { OPENAI_COMPATIBLE_PRESETS, type OpenAICompatiblePresetName } from "@/providers/profiles/presets";
 import { resolveAIProviderRuntimeConfig } from "@/providers/profiles/runtime";
 import type {
@@ -351,6 +350,7 @@ export default function ProviderManagementPage({ controller }: { controller: AIP
                 <Action
                   title="Duplicate Provider"
                   icon={Icon.Duplicate}
+                  shortcut={Keyboard.Shortcut.Common.Duplicate}
                   onAction={() =>
                     saveProfiles((currentProfiles) => [
                       ...currentProfiles,
@@ -363,6 +363,7 @@ export default function ProviderManagementPage({ controller }: { controller: AIP
                   title="Delete Provider"
                   icon={Icon.Trash}
                   style={Action.Style.Destructive}
+                  shortcut={Keyboard.Shortcut.Common.Remove}
                   onAction={async () => {
                     const confirmed = await confirmAlert({
                       title: `Delete ${profile.name}?`,

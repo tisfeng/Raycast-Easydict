@@ -4,11 +4,11 @@ import { myPreferences } from "@/consts";
 import type { QueryServiceSnapshot } from "@/core/query/QueryRunner";
 import { DictionaryType, TranslationType } from "@/core/results/kinds";
 import type { ProviderIconConfig, QueryInput } from "@/core/results/types";
-import { getAIProviderCacheIdentity } from "@/providers/profiles/cacheIdentity";
-import { isAIDictionaryCandidate } from "@/providers/profiles/dictionaryCandidate";
+import { getAIProviderCacheIdentity, isAIDictionaryCandidate } from "@/providers/profiles/profile";
 import { resolveAIProviderRuntimeConfig } from "@/providers/profiles/runtime";
 import type { AIProviderProfile, StoredAIProviderState } from "@/providers/profiles/types";
 
+import { createEnabledDetectors } from "./detect/registry";
 import { createBuiltinDictionaryServices } from "./dictionary";
 import { createAIDictionaryProvider, type NativeJSONUnsupportedHandler } from "./dictionary/ai";
 import { assignGlobalServiceOrder, getAIProviderKey, getCombinedProviderOrder } from "./order";
@@ -25,7 +25,7 @@ const AI_DICTIONARY_PROMPT_VERSION = 2;
 export function resolveProviderServices(
   state?: StoredAIProviderState,
   onNativeJSONUnsupported?: NativeJSONUnsupportedHandler,
-): QueryServiceSnapshot {
+): QueryServiceSnapshot & { createDetectors: typeof createEnabledDetectors } {
   const profiles = state?.profiles ?? [];
   const providerOrder = getCombinedProviderOrder(
     profiles,
@@ -70,6 +70,7 @@ export function resolveProviderServices(
   return {
     translationServices: assignGlobalServiceOrder(translationServices, providerOrder),
     dictionaryServices: assignGlobalServiceOrder(dictionaryServices, providerOrder),
+    createDetectors: createEnabledDetectors,
   };
 }
 
